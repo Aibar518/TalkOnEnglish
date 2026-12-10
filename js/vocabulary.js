@@ -141,6 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
           btn.setAttribute('aria-label', 'Remove from favorites');
         }
         localStorage.setItem(favoritesStorageKey, JSON.stringify(favorites));
+        window.dispatchEvent(new CustomEvent('learning-progress-updated'));
       });
     });
     cardsGrid.querySelectorAll('.learned-word-btn').forEach((btn) => {
@@ -459,6 +460,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Initialize
+  window.addEventListener('user-progress-reset', () => {
+    currentTaskIndex = 0;
+    taskScore = 0;
+    taskAnswers = {};
+    activeTasks = [];
+    activeCategory = 'all';
+    if (vocabData) switchTab('words_A1_A2');
+  });
   window.addEventListener('cloud-progress-loaded', () => {
     if (vocabData) renderWords(currentTab);
   });

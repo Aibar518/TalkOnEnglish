@@ -296,6 +296,10 @@ document.addEventListener('DOMContentLoaded', () => {
     audiobooksGrid.classList.remove('hidden');
     currentBook = null;
     testQuestions = [];
+    currentQuestionIndex = 0;
+    testScore = 0;
+    isAnswering = false;
+    questionAnswers = {};
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -477,6 +481,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Stop audio if page is unloaded or tab is closed
   window.addEventListener('beforeunload', stopSpeech);
+  window.addEventListener('user-progress-reset', closeTest);
 
   // Utility to prevent XSS
   function escapeHtml(str) {

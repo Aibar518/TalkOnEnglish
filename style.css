@@ -823,6 +823,7 @@ body {
 .modal-card p { color: var(--color-text-secondary); line-height: 1.6; }
 .profile-modal-card { max-height: min(92vh, 900px); max-width: 560px; overflow-y: auto; }
 .auth-panel { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-md); margin: 1.25rem 0; padding: 1rem; text-align: left; }
+.auth-account-summary { color: var(--color-text-secondary); font-size: 0.82rem; font-weight: 700; margin: 0 0 0.75rem; }
 .google-signin-btn { align-items: center; appearance: none; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text-primary); cursor: pointer; display: flex; font-size: 0.94rem; font-weight: 850; gap: 0.65rem; justify-content: center; padding: 0.78rem 1rem; transition: border-color var(--transition-speed) var(--transition-ease), box-shadow var(--transition-speed) var(--transition-ease), transform var(--transition-speed) var(--transition-ease); width: 100%; }
 .google-signin-btn:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
 .google-mark { align-items: center; background: #ffffff; border: 1px solid #dbeafe; border-radius: 50%; color: #2563eb; display: inline-flex; font-weight: 900; height: 1.55rem; justify-content: center; width: 1.55rem; }

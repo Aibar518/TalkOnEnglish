@@ -179,5 +179,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.querySelectorAll('.menu-card[data-module="a2-test"]').forEach((card) => card.addEventListener('click', () => startTest('A2')));
   document.querySelectorAll('.menu-card[data-module="b2-test"]').forEach((card) => card.addEventListener('click', () => startTest('B2')));
+  window.addEventListener('user-progress-reset', () => {
+    activeLevel = null;
+    activeQuestions = [];
+    questionIndex = 0;
+    score = 0;
+    isAnswering = false;
+    questionAnswers = {};
+    pendingLevel = null;
+    if (testsLoaded) {
+      Object.entries(tests).forEach(([level, test]) => {
+        test.container.innerHTML = `<div class="level-test-intro"><p>${escapeHtml(test.title)} contains 25 questions.</p><button class="modal-primary level-test-start" type="button">Start Test</button></div>`;
+        test.container.querySelector('.level-test-start').addEventListener('click', () => startTest(level));
+      });
+    } else {
+      Object.values(tests).forEach((test) => {
+        test.container.innerHTML = '';
+      });
+    }
+  });
   loadTests();
 });

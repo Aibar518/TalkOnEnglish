@@ -5,11 +5,22 @@
 document.addEventListener('DOMContentLoaded', () => {
   // DOM Elements
   const dashboard = document.getElementById('dashboard');
+  const appMain = document.querySelector('.app-main');
   const menuCards = document.querySelectorAll('.menu-card');
   const moduleSections = document.querySelectorAll('.module-section');
   const backButtons = document.querySelectorAll('.back-to-menu-btn');
   const analyticsStorageKey = 'talkOnEnglish.analytics';
   const themeStorageKey = 'talkOnEnglish.theme';
+
+  function setLearningUiBusy(busy) {
+    if (!appMain) return;
+    appMain.inert = busy;
+    if (busy) {
+      appMain.setAttribute('aria-busy', 'true');
+    } else {
+      appMain.removeAttribute('aria-busy');
+    }
+  }
 
   function readAnalytics() {
     const fallback = { activeDays: [], testsCompleted: 0, correctAnswers: 0, totalAnswers: 0, topicsCompleted: 0, storiesRead: 0 };
@@ -314,9 +325,28 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   setupDashboardTools();
+  setLearningUiBusy(
+    window.talkOnEnglishAuthReady === false
+    || Boolean(window.talkOnEnglishCloudSyncing)
+  );
   renderAnalytics(readAnalytics());
   renderModuleProgress();
+  window.addEventListener('auth-state-ready', () => {
+    if (!window.talkOnEnglishCloudSyncing) setLearningUiBusy(false);
+  });
   window.addEventListener('cloud-progress-loaded', () => {
+    renderAnalytics(readAnalytics());
+    renderModuleProgress();
+  });
+  window.addEventListener('cloud-progress-sync-started', () => {
+    setLearningUiBusy(true);
+  });
+  window.addEventListener('cloud-progress-sync-finished', () => {
+    setLearningUiBusy(false);
+  });
+  window.addEventListener('user-progress-reset', () => {
+    moduleSections.forEach((section) => section.classList.add('hidden'));
+    dashboard?.classList.remove('hidden');
     renderAnalytics(readAnalytics());
     renderModuleProgress();
   });

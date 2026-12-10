@@ -223,5 +223,6 @@ document.addEventListener('DOMContentLoaded', () => {
 		});
 	});
 
+	window.addEventListener('user-progress-reset', resetReadingView);
 	loadReadingData();
 });

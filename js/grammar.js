@@ -293,6 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const progress = readTenseMiniQuizProgress();
     progress[key] = state;
     localStorage.setItem(tenseMiniQuizStorageKey, JSON.stringify(progress));
+    window.dispatchEvent(new CustomEvent('learning-progress-updated'));
   }
 
   function getTenseMiniQuizState(key, total) {
@@ -612,5 +613,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ─── Init ─────────────────────────────────────────────────────────────────
+  window.addEventListener('user-progress-reset', () => {
+    currentTopic = null;
+    practiceQuestions = [];
+    currentQuestionIndex = 0;
+    practiceScore = 0;
+    isAnswering = false;
+    practiceAnswers = {};
+    practiceBox.classList.add('hidden');
+    theoryBox.innerHTML = '<div class="empty-state"><span class="empty-icon">📘</span><p>Select a grammar topic from the list to start learning.</p></div>';
+    theoryBox.classList.remove('hidden');
+    topicsList.querySelectorAll('.grammar-topic-btn').forEach((button) => button.classList.remove('active'));
+  });
   loadGrammarData();
 });

@@ -9,10 +9,14 @@ import {
   signOut,
   updateProfile
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import { initializeFirestoreProgressSync } from './firestore-sync.js';
+import { clearLocalProgress, initializeFirestoreProgressSync } from './firestore-sync.js';
 import { firebaseConfig, isFirebaseConfigured } from './firebase-config.js';
 
+window.talkOnEnglishAuthReady = false;
+window.talkOnEnglishCloudSyncing = false;
+
 const authStatus = document.getElementById('auth-status');
+const accountSummary = document.getElementById('auth-account-summary');
 const authForm = document.getElementById('auth-form');
 const authSubmit = document.getElementById('auth-submit');
 const authModeTabs = document.querySelectorAll('[data-auth-mode]');
@@ -23,11 +27,26 @@ const googleSignInButton = document.getElementById('google-signin-btn');
 const guestButton = document.getElementById('guest-signin-btn');
 
 let auth = null;
-let synchronizeProgress = async () => {};
+let synchronizeProgress = async (user) => {
+  if (!user) clearLocalProgress();
+};
 let currentUser = null;
 let authMode = 'login';
 let initializationError = '';
 let firestoreInitializationError = '';
+let authStateInitialized = false;
+let resolveInitialAuthState;
+const initialAuthState = new Promise((resolve) => {
+  resolveInitialAuthState = resolve;
+});
+
+function markAuthStateReady() {
+  if (authStateInitialized) return;
+  authStateInitialized = true;
+  window.talkOnEnglishAuthReady = true;
+  resolveInitialAuthState();
+  window.dispatchEvent(new CustomEvent('auth-state-ready'));
+}
 
 function setAuthStatus(message, type = '') {
   if (!authStatus) return;
@@ -42,6 +61,13 @@ function openProfileModal(mode = 'login') {
 
 function closeProfileModal() {
   profileModal?.classList.add('hidden');
+}
+
+function getAccountLabel(user) {
+  if (user.displayName && user.email && user.displayName !== user.email) {
+    return `${user.displayName} (${user.email})`;
+  }
+  return user.displayName || user.email || 'Learner';
 }
 
 function setAuthMode(mode) {
@@ -90,6 +116,11 @@ function renderUser(user) {
       : 'Welcome, dear guest!';
   }
   if (profileStatus) profileStatus.textContent = loggedIn ? 'Signed in' : 'Ready to learn';
+  if (accountSummary) {
+    accountSummary.textContent = user
+      ? `Signed in as ${getAccountLabel(user)}`
+      : 'Not signed in. Guest progress stays on this device.';
+  }
   if (headerAuthButton) headerAuthButton.textContent = loggedIn ? 'Sign out' : 'Sign In / Register';
   signOutButton?.classList.toggle('hidden', !loggedIn);
 }
@@ -144,7 +175,7 @@ async function submitEmailAuth(event) {
       await signInWithEmailAndPassword(auth, email, password);
       setAuthStatus('Signed in successfully.', 'success');
     }
-    window.setTimeout(closeProfileModal, 650);
+    closeProfileModal();
   } catch (error) {
     setAuthStatus(messageForAuthError(error), 'error');
   } finally {
@@ -164,7 +195,7 @@ async function signInWithGoogle() {
     provider.setCustomParameters({ prompt: 'select_account' });
     await signInWithPopup(auth, provider);
     setAuthStatus('Signed in with Google.', 'success');
-    window.setTimeout(closeProfileModal, 650);
+    closeProfileModal();
   } catch (error) {
     setAuthStatus(messageForAuthError(error), 'error');
   } finally {
@@ -180,6 +211,7 @@ async function signOutCurrentUser() {
 
   try {
     await signOut(auth);
+    await synchronizeProgress(null);
     setAuthStatus('Signed out successfully.', 'success');
   } catch (error) {
     setAuthStatus(messageForAuthError(error), 'error');
@@ -203,6 +235,7 @@ if (isFirebaseConfigured) {
 }
 
 async function handleAuthStateChange(user) {
+  markAuthStateReady();
   renderUser(user);
   if (user && firestoreInitializationError) {
     setAuthStatus(firestoreInitializationError, 'error');
@@ -218,11 +251,13 @@ if (auth) {
     auth,
     handleAuthStateChange,
     (error) => {
+      markAuthStateReady();
       console.error('Firebase auth state could not be loaded.', error);
       setAuthStatus(messageForAuthError(error), 'error');
     }
   );
 } else {
+  markAuthStateReady();
   renderUser(null);
 }
 
@@ -239,9 +274,20 @@ headerAuthButton?.addEventListener('click', () => {
 authModeTabs.forEach((tab) => {
   tab.addEventListener('click', () => setAuthMode(tab.dataset.authMode));
 });
-guestButton?.addEventListener('click', () => {
-  setAuthStatus('Continuing as a guest. Your progress is saved locally on this device.', 'success');
-  window.setTimeout(closeProfileModal, 650);
+guestButton?.addEventListener('click', async () => {
+  guestButton.disabled = true;
+  try {
+    await initialAuthState;
+    if (currentUser && auth) {
+      await signOut(auth);
+      await synchronizeProgress(null);
+    }
+    closeProfileModal();
+  } catch (error) {
+    setAuthStatus(messageForAuthError(error), 'error');
+  } finally {
+    guestButton.disabled = false;
+  }
 });
 
 setAuthMode('login');
@@ -252,5 +298,25 @@ window.addEventListener('cloud-progress-sync-status', (event) => {
   const profileStatus = document.querySelector('.profile-status');
   if (profileStatus && currentUser) {
     profileStatus.textContent = type === 'error' ? 'Cloud sync error' : 'Progress synced';
+  }
+});
+
+window.addEventListener('cloud-progress-sync-started', () => {
+  const profileStatus = document.querySelector('.profile-status');
+  if (profileStatus && currentUser) profileStatus.textContent = 'Loading progress…';
+});
+
+window.addEventListener('cloud-progress-sync-finished', (event) => {
+  const profileStatus = document.querySelector('.profile-status');
+  if (!profileStatus) return;
+  if (!currentUser) {
+    profileStatus.textContent = 'Ready to learn';
+  } else if (event.detail?.error) {
+    profileStatus.textContent = 'Cloud sync error';
+  } else {
+    profileStatus.textContent = 'Progress synced';
+    if (event.detail?.guestProgressMerged && accountSummary) {
+      accountSummary.textContent = `Signed in as ${getAccountLabel(currentUser)}. Guest progress was safely merged.`;
+    }
   }
 });

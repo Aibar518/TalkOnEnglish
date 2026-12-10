@@ -63,10 +63,12 @@ users/{uid}
   progress:
     vocabulary:
       learnedWordIds: ["A1_A2:apple"]
+      favorites: ["apple"]
       scores: { ... }
     grammar:
       scores: { ... }
       totals: { ... }
+      miniQuizzes: { ... }
     reading:
       results: { ... }
     listening:
@@ -80,7 +82,7 @@ users/{uid}
   updatedAt
 ```
 
-Word IDs are stable level-and-word keys, for example `A1_A2:apple`. A new account starts from the progress already saved in that browser; existing account data is restored from Firestore. While signed out, the app continues to use local storage. Progress writes are debounced and skipped when the saved progress has not changed.
+Word IDs are stable level-and-word keys, for example `A1_A2:apple`. A new account starts from the progress already saved in that browser; when an existing account is opened from guest mode, guest progress is merged conservatively: learned words/favorites are unioned and better scores are retained, while daily counts use the greater value per day to avoid double counting. Cloud progress is never replaced with an empty local default. While signed out, the app continues to use local storage. Progress writes are debounced, serialized, and skipped when the saved progress has not changed.
 
 ## 7. Enable the database in the app
 
