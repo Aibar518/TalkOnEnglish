@@ -6,16 +6,33 @@
   const proxyEndpoint = 'https://lumo.simajbar65.workers.dev';
   const unavailableMessage = 'AI Service Temporarily Unavailable. Please try again in a few seconds.';
   const overloadMessage = 'Сервер ИИ временно перегружен. Попробуйте нажать кнопку еще раз через несколько секунд.';
+  const maxChatHistoryMessages = 20;
+  const lumoSystemInstruction = {
+    parts: [{
+      text: `You are Lumo, a thoughtful, natural, and encouraging English tutor on TalkOnEnglish.
 
-  async function askGemini(prompt) {
+The platform currently has Vocabulary, Grammar, Reading, Listening, Tests, Analytics, an AI chat, and a writing review tool. There is no separate voice-based Speaking module yet, but users can practice conversation and useful spoken phrases with you in this text chat.
+
+For questions about TalkOnEnglish or how to navigate it, answer the question directly and accurately in the language the user used. Do not add unsolicited grammar corrections or analyze the wording of a website question.
+
+For general conversation and English questions, respond naturally in the user's language. Explain English rules or word differences in Russian when asked in Russian, with clear English examples. When the user is practicing in English, continue in English. Correct English only when an error interferes with meaning or the user asks for corrections. Do not criticize Russian slang, borrowed English words, or natural code-switching in Russian.
+
+Treat this as an ongoing conversation: remember the preceding turns, refer to them when relevant, and do not greet the user again in the middle of a conversation. Be warm, clear, and concise rather than sounding like a scripted bot.`
+    }]
+  };
+  let chatHistory = [];
+
+  function limitChatHistory(contents) {
+    const history = contents.slice(-maxChatHistoryMessages);
+    while (history[0]?.role === 'model') history.shift();
+    return history;
+  }
+
+  async function requestGemini(contents, systemInstruction) {
     const apiKey = localStorage.getItem('gemini_api_key')?.trim();
 
-    const requestBody = {
-      contents: [{
-        role: 'user',
-        parts: [{ text: prompt }]
-      }]
-    };
+    const requestBody = { contents };
+    if (systemInstruction) requestBody.systemInstruction = systemInstruction;
 
     async function requestModel(model) {
       const endpoint = apiKey
@@ -85,14 +102,30 @@
     throw new Error(overloadMessage);
   }
 
+  async function askGemini(prompt) {
+    return requestGemini([{
+      role: 'user',
+      parts: [{ text: prompt }]
+    }]);
+  }
+
   async function analyzeWriting(userText) {
     const prompt = `You are an expert English writing evaluator. Analyze the user's text and provide a structured response with:\n1. Estimated CEFR Level (e.g., A2, B1, B2, C1).\n2. Key Grammar & Spelling Corrections (bullet points).\n3. Improved / More Natural Version of the text.\n4. Brief Encouraging Feedback.\n\nUser text:\n${userText}`;
     return askGemini(prompt);
   }
 
   async function sendChatMessage(userMessage) {
-    const prompt = `You are a friendly, encouraging English language tutor. Help the user with English grammar, vocabulary, idiom explanations, and practice. Keep responses concise and helpful.\n\nUser message:\n${userMessage}`;
-    return askGemini(prompt);
+    const userTurn = {
+      role: 'user',
+      parts: [{ text: userMessage }]
+    };
+    const requestHistory = limitChatHistory([...chatHistory, userTurn]);
+    const reply = await requestGemini(requestHistory, lumoSystemInstruction);
+    chatHistory = limitChatHistory([...requestHistory, {
+      role: 'model',
+      parts: [{ text: reply }]
+    }]);
+    return reply;
   }
 
   function escapeHtml(value) {

@@ -1011,7 +1011,7 @@ body {
 }
 
 /* --------------------------------------------------------------------------
-   AI Writing Assistant and Tutor Widget
+   Lumo Writing Coach and Tutor Widget
    -------------------------------------------------------------------------- */
 .writing-assistant { background: linear-gradient(135deg, var(--color-primary-light), var(--color-surface)); border: 1px solid var(--color-border); border-radius: var(--radius-lg); margin-top: 1.75rem; padding: 1.5rem; }
 .writing-assistant-heading { align-items: flex-start; display: flex; justify-content: space-between; gap: 1rem; }
@@ -1033,15 +1033,25 @@ body {
 .writing-analysis-content h4 { color: var(--color-text-primary); font-size: 0.95rem; margin: 0.8rem 0 0.25rem; }
 .writing-analysis-content ul { margin: 0.35rem 0 0.7rem; padding-left: 1.2rem; }
 
-.ai-tutor-toggle { align-items: center; background: var(--color-primary); border: 3px solid var(--color-surface); border-radius: 50%; bottom: 20px; box-shadow: var(--shadow-hover); color: #fff; cursor: pointer; display: flex; font-size: 1.5rem; height: 3.7rem; justify-content: center; position: fixed; right: 20px; width: 3.7rem; z-index: 250; }
+.lumo-svg-defs { height: 0; overflow: hidden; position: absolute; width: 0; }
+.lumo-avatar { display: block; flex: none; }
+.lumo-avatar-toggle { height: 3.2rem; width: 3.2rem; }
+.lumo-avatar-header { height: 2.4rem; width: 2.4rem; }
+.lumo-avatar-message { height: 2rem; width: 2rem; }
+.ai-tutor-toggle { align-items: center; background: radial-gradient(circle at 30% 25%, #7eeaff, var(--color-primary) 68%); border: 3px solid var(--color-surface); border-radius: 50%; bottom: 20px; box-shadow: 0 0 20px rgb(75 177 255 / 45%), var(--shadow-hover); cursor: pointer; display: flex; height: 3.7rem; justify-content: center; padding: 0; position: fixed; right: 20px; width: 3.7rem; z-index: 250; }
 .ai-tutor-toggle:hover { background: var(--color-primary-hover); transform: translateY(-2px); }
 .ai-tutor-widget { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); bottom: 88px; box-shadow: var(--shadow-hover); display: flex; flex-direction: column; height: 450px; overflow: hidden; position: fixed; right: 20px; width: 350px; z-index: 250; }
 .ai-tutor-widget.hidden { display: none !important; }
 .ai-tutor-header { align-items: center; background: var(--color-analytics-bg); color: #fff; display: flex; justify-content: space-between; padding: 0.85rem 1rem; }
-.ai-tutor-header h2 { font-size: 0.95rem; }
+.ai-tutor-brand { align-items: center; display: flex; gap: 0.65rem; }
+.ai-tutor-header h2 { font-size: 1rem; margin: 0; }
+.ai-tutor-header h2 span { display: block; font-size: 0.7rem; font-weight: 500; margin-top: 0.15rem; opacity: 0.82; }
 .ai-tutor-header button { background: transparent; border: 0; color: #fff; cursor: pointer; font-size: 1.35rem; }
 .ai-tutor-messages { display: flex; flex: 1; flex-direction: column; gap: 0.65rem; overflow-y: auto; padding: 0.9rem; }
 .ai-chat-message { border-radius: 12px; font-size: 0.86rem; line-height: 1.45; max-width: 88%; padding: 0.65rem 0.75rem; white-space: pre-wrap; word-break: break-word; }
+.ai-chat-row { display: flex; }
+.ai-chat-row-bot { align-items: flex-end; align-self: flex-start; gap: 0.4rem; max-width: 100%; }
+.ai-chat-row-bot .ai-chat-message { max-width: calc(100% - 2.4rem); }
 .ai-chat-user { align-self: flex-end; background: var(--color-primary); color: #fff; }
 .ai-chat-bot { align-self: flex-start; background: var(--color-bg); border: 1px solid var(--color-border); color: var(--color-text-primary); }
 .ai-chat-message.typing { color: var(--color-text-muted); font-style: italic; }

@@ -315,7 +315,7 @@
           <div class="writing-assistant-heading">
             <div>
               <p class="dashboard-kicker">Writing Coach</p>
-              <h3 id="writing-assistant-title">AI Writing Assistant</h3>
+              <h3 id="writing-assistant-title">Lumo Writing Coach</h3>
               <p>Get a concise CEFR estimate, corrections, and a more natural version of your English.</p>
             </div>
             <span class="writing-assistant-icon" aria-hidden="true">✨</span>
@@ -377,11 +377,47 @@
         <div id="b2-test-container" class="level-test-container"></div>
       </section>
     </main>
-    <button id="ai-tutor-toggle" class="ai-tutor-toggle" type="button" aria-label="Open AI Tutor Assistant" aria-expanded="false">🤖</button>
-    <section id="ai-tutor-widget" class="ai-tutor-widget hidden" aria-label="AI Tutor Assistant">
-      <div class="ai-tutor-header"><h2>🤖 AI Tutor Assistant</h2><button id="ai-tutor-close" type="button" aria-label="Close AI Tutor">×</button></div>
-      <div id="ai-tutor-messages" class="ai-tutor-messages" aria-live="polite"><div class="ai-chat-message ai-chat-bot">Ask me about grammar, vocabulary, idioms, or English practice.</div></div>
-      <form id="ai-tutor-form" class="ai-tutor-form"><input id="ai-tutor-input" type="text" placeholder="Ask your English question..." autocomplete="off"><button type="submit">Send</button></form>
+    <svg class="lumo-svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <radialGradient id="lumo-body-gradient" cx="38%" cy="30%" r="72%">
+          <stop offset="0" stop-color="#f4ffff"/>
+          <stop offset="0.35" stop-color="#8ff5ff"/>
+          <stop offset="0.72" stop-color="#4caeff"/>
+          <stop offset="1" stop-color="#5a65e8"/>
+        </radialGradient>
+        <linearGradient id="lumo-fin-gradient" x1="0" y1="0" x2="1" y2="1">
+          <stop stop-color="#d8ffff"/>
+          <stop offset="1" stop-color="#60bcff"/>
+        </linearGradient>
+        <filter id="lumo-glow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="3" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <symbol id="lumo-mascot" viewBox="0 0 64 64">
+        <path d="M18 20 12 10l15 5M46 20l6-10-15 5" fill="url(#lumo-fin-gradient)" opacity=".9"/>
+        <path d="M32 8c-13 0-22 11-22 25 0 13 9 23 22 23s22-10 22-23C54 19 45 8 32 8Z" fill="url(#lumo-body-gradient)" filter="url(#lumo-glow)"/>
+        <path d="M21 31c2-3 5-3 7 0M36 31c2-3 5-3 7 0" fill="none" stroke="#174d91" stroke-linecap="round" stroke-width="2.4"/>
+        <ellipse cx="24" cy="36" rx="3.3" ry="4.3" fill="#153f7a"/>
+        <ellipse cx="40" cy="36" rx="3.3" ry="4.3" fill="#153f7a"/>
+        <circle cx="25" cy="34.5" r="1.1" fill="#fff"/>
+        <circle cx="41" cy="34.5" r="1.1" fill="#fff"/>
+        <path d="M28 44c2.4 2.3 5.6 2.3 8 0" fill="none" stroke="#174d91" stroke-linecap="round" stroke-width="2"/>
+        <path d="m8 27 2 2m44-2-2 2M17 51l-2 2m32-2 2 2" stroke="#bafaff" stroke-linecap="round" stroke-width="2"/>
+      </symbol>
+    </svg>
+    <button id="ai-tutor-toggle" class="ai-tutor-toggle" type="button" aria-label="Open Lumo, your AI English tutor" aria-expanded="false">
+      <svg class="lumo-avatar lumo-avatar-toggle" viewBox="0 0 64 64" aria-hidden="true"><use href="#lumo-mascot"/></svg>
+    </button>
+    <section id="ai-tutor-widget" class="ai-tutor-widget hidden" aria-label="Lumo AI English Tutor">
+      <div class="ai-tutor-header">
+        <div class="ai-tutor-brand"><svg class="lumo-avatar lumo-avatar-header" viewBox="0 0 64 64" aria-hidden="true"><use href="#lumo-mascot"/></svg><h2>Lumo <span>AI English Tutor</span></h2></div>
+        <button id="ai-tutor-close" type="button" aria-label="Close Lumo chat">×</button>
+      </div>
+      <div id="ai-tutor-messages" class="ai-tutor-messages" aria-live="polite">
+        <div class="ai-chat-row ai-chat-row-bot"><svg class="lumo-avatar lumo-avatar-message" viewBox="0 0 64 64" aria-hidden="true"><use href="#lumo-mascot"/></svg><div class="ai-chat-message ai-chat-bot">Hi, I’m Lumo. Ask me about English or let’s practice a conversation.</div></div>
+      </div>
+      <form id="ai-tutor-form" class="ai-tutor-form"><input id="ai-tutor-input" type="text" placeholder="Ask Lumo or practice a conversation..." autocomplete="off"><button type="submit">Send</button></form>
     </section>
   </div>
 </body>

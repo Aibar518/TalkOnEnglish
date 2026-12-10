@@ -1,5 +1,5 @@
 /**
- * TalkOnEnglish - AI Writing Assistant and Tutor Widget.
+ * TalkOnEnglish - Lumo Writing Coach and Tutor Widget.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderAnalysis(text) {
     const levelMatch = text.match(/\b(A1|A2|B1|B2|C1|C2)\b/i);
     const level = levelMatch ? levelMatch[1].toUpperCase() : 'AI';
-    analysisResult.innerHTML = `<div class="writing-analysis-card"><div class="writing-analysis-top"><span>✨ AI writing review</span><strong>${escapeHtml(level)}</strong></div><div class="writing-analysis-content"><p>${formatAIText(text)}</p></div></div>`;
+    analysisResult.innerHTML = `<div class="writing-analysis-card"><div class="writing-analysis-top"><span>✨ Lumo writing review</span><strong>${escapeHtml(level)}</strong></div><div class="writing-analysis-content"><p>${formatAIText(text)}</p></div></div>`;
     analysisResult.classList.remove('hidden');
   }
 
@@ -68,7 +68,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const message = document.createElement('div');
     message.className = `ai-chat-message ai-chat-${type}`;
     message.textContent = text;
-    tutorMessages.appendChild(message);
+    if (type.startsWith('bot')) {
+      const row = document.createElement('div');
+      row.className = 'ai-chat-row ai-chat-row-bot';
+      const avatar = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      avatar.setAttribute('class', 'lumo-avatar lumo-avatar-message');
+      avatar.setAttribute('viewBox', '0 0 64 64');
+      avatar.setAttribute('aria-hidden', 'true');
+      const mascot = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      mascot.setAttribute('href', '#lumo-mascot');
+      avatar.appendChild(mascot);
+      row.append(avatar, message);
+      tutorMessages.appendChild(row);
+    } else {
+      tutorMessages.appendChild(message);
+    }
     tutorMessages.scrollTop = tutorMessages.scrollHeight;
     return message;
   }
@@ -90,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!userMessage) return;
     tutorInput.value = '';
     addChatMessage(userMessage, 'user');
-    const typingMessage = addChatMessage('AI is typing...', 'bot typing');
+    const typingMessage = addChatMessage('Lumo is thinking...', 'bot typing');
     tutorForm.querySelector('button').disabled = true;
     try {
       const reply = await window.sendChatMessage(userMessage);
