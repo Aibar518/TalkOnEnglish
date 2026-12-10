@@ -43,6 +43,12 @@
             break;
           }
 
+          if (response.status === 404) {
+            const responseText = await response.text();
+            console.error(`Gemini model ${model} is unavailable:`, responseText);
+            return null;
+          }
+
           if (!response.ok) {
             const responseText = await response.text();
             let responseJson;
@@ -72,8 +78,10 @@
       return null;
     }
 
-    const primaryResult = await requestModel('gemini-2.5-flash');
-    if (primaryResult) return primaryResult;
+    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash']) {
+      const result = await requestModel(model);
+      if (result) return result;
+    }
     throw new Error(overloadMessage);
   }
 
