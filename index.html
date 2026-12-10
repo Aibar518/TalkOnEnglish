@@ -29,7 +29,6 @@
             <span class="theme-icon" aria-hidden="true">🌙</span>
             <span class="theme-label">Dark mode</span>
           </button>
-          <button id="ai-key-button" class="ai-key-button" type="button" title="Built-in AI is active; add an optional personal Gemini API key"><span aria-hidden="true">🔑</span> AI Settings <span id="ai-key-dot" class="ai-key-dot" aria-label="Built-in AI active; no personal API key"></span></button>
           <div class="user-profile-badge">
             <span class="profile-avatar" aria-hidden="true">G</span>
             <div class="profile-copy">
@@ -211,6 +210,8 @@
               <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" minlength="5" maxlength="100" required>
               <label for="auth-password">Password</label>
               <input id="auth-password" type="password" autocomplete="current-password" placeholder="6 to 64 characters" minlength="6" maxlength="64" required>
+              <label id="auth-confirm-password-row" class="auth-confirm-password-row hidden" for="auth-confirm-password">Confirm Password</label>
+              <input id="auth-confirm-password" class="auth-confirm-password-row hidden" type="password" autocomplete="new-password" placeholder="Re-enter your password" minlength="6" maxlength="64">
               <button id="auth-submit" class="modal-primary" type="submit">Login</button>
               <p id="auth-status" class="auth-status" role="status"></p>
             </form>
@@ -219,8 +220,6 @@
               <button id="signout-btn" class="btn-secondary auth-secondary hidden" type="button">Sign out</button>
             </div>
           </div>
-
-          <div class="ai-settings"><h3>AI Assistant Settings</h3><p>Built-in AI is active automatically; you can use it without an API key. Optionally add your own Gemini API key to use your personal limits instead.</p><label for="gemini-api-key">Optional personal Gemini API Key (BYOK)</label><input id="gemini-api-key" type="password" autocomplete="off" placeholder="Optional — paste your API key"><button id="save-gemini-key" class="modal-primary" type="button">Save Personal Key</button><small>Get a key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>. Your key is stored on this device only.</small><p id="gemini-key-status" class="ai-key-status" role="status"></p></div>
         </div>
       </div>
       <div id="analytics-modal" class="dashboard-modal hidden" role="dialog" aria-modal="true" aria-labelledby="analytics-modal-title">

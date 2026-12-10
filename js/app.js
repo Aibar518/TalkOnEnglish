@@ -121,33 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('.user-profile-badge')?.addEventListener('click', (event) => {
       if (!event.target.closest('button')) openProfileModal();
     });
-    const updateAIKeyIndicator = () => {
-      const hasKey = Boolean(localStorage.getItem('gemini_api_key')?.trim());
-      const dot = document.getElementById('ai-key-dot');
-      if (dot) {
-        dot.classList.toggle('is-set', hasKey);
-        dot.setAttribute(
-          'aria-label',
-          hasKey ? 'Built-in AI active; personal Gemini API key saved' : 'Built-in AI active; using proxy'
-        );
-      }
-    };
-    document.getElementById('ai-key-button')?.addEventListener('click', () => document.getElementById('profile-modal').classList.remove('hidden'));
-    document.getElementById('gemini-api-key').value = localStorage.getItem('gemini_api_key') || '';
-    updateAIKeyIndicator();
-    document.getElementById('save-gemini-key')?.addEventListener('click', () => {
-      const keyInput = document.getElementById('gemini-api-key');
-      const status = document.getElementById('gemini-key-status');
-      const key = keyInput.value.trim();
-      if (key) {
-        localStorage.setItem('gemini_api_key', key);
-        status.textContent = 'API key saved on this device.';
-      } else {
-        localStorage.removeItem('gemini_api_key');
-        status.textContent = 'API key cleared.';
-      }
-      updateAIKeyIndicator();
-    });
+    localStorage.removeItem('gemini_api_key');
     document.getElementById('report-button')?.addEventListener('click', openAnalyticsModal);
   }
 

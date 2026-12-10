@@ -29,21 +29,16 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
   }
 
   async function requestGemini(contents, systemInstruction) {
-    const apiKey = localStorage.getItem('gemini_api_key')?.trim();
-
     const requestBody = { contents };
     if (systemInstruction) requestBody.systemInstruction = systemInstruction;
 
     async function requestModel(model) {
-      const endpoint = apiKey
-        ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
-        : proxyEndpoint;
-      const body = apiKey ? requestBody : { model, payload: requestBody };
+      const body = { model, payload: requestBody };
       let last503 = false;
 
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
-          const response = await fetch(endpoint, {
+          const response = await fetch(proxyEndpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body)

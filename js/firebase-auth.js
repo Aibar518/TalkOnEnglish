@@ -19,6 +19,7 @@ const authStatus = document.getElementById('auth-status');
 const accountSummary = document.getElementById('auth-account-summary');
 const authForm = document.getElementById('auth-form');
 const authSubmit = document.getElementById('auth-submit');
+const confirmPasswordInput = document.getElementById('auth-confirm-password');
 const authModeTabs = document.querySelectorAll('[data-auth-mode]');
 const profileModal = document.getElementById('profile-modal');
 const headerAuthButton = document.getElementById('profile-button');
@@ -115,8 +116,16 @@ function setAuthMode(mode) {
   document.querySelectorAll('.auth-name-row').forEach((element) => {
     element.classList.toggle('hidden', mode !== 'register');
   });
+  document.querySelectorAll('.auth-confirm-password-row').forEach((element) => {
+    element.classList.toggle('hidden', mode !== 'register');
+  });
 
   const passwordInput = document.getElementById('auth-password');
+  if (confirmPasswordInput) {
+    confirmPasswordInput.value = '';
+    confirmPasswordInput.disabled = mode !== 'register';
+    confirmPasswordInput.required = mode === 'register';
+  }
   if (authSubmit) authSubmit.textContent = mode === 'register' ? 'Create account' : 'Login';
   if (passwordInput) {
     passwordInput.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
@@ -197,7 +206,12 @@ async function submitEmailAuth(event) {
   const email = document.getElementById('auth-email').value.trim();
   const password = document.getElementById('auth-password').value;
   const name = document.getElementById('auth-name').value.trim();
+  const confirmPassword = confirmPasswordInput?.value || '';
   if (!validateAuthInput(email, password, name)) return;
+  if (authMode === 'register' && password !== confirmPassword) {
+    setAuthStatus('Passwords do not match.', 'error');
+    return;
+  }
   if (authSubmit) authSubmit.disabled = true;
 
   try {

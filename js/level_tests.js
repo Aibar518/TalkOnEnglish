@@ -107,9 +107,11 @@ document.addEventListener('DOMContentLoaded', () => {
         isAnswering = true;
         const correct = button.dataset.option === question.correct;
         questionAnswers[questionIndex] = { chosen: button.dataset.option, correct };
-        score = Object.values(questionAnswers).filter((answer) => answer.correct).length;
+        score = Math.min(
+          activeQuestions.length,
+          Object.values(questionAnswers).filter((answer) => answer.correct).length
+        );
         if (correct) {
-          score += 1;
           button.classList.add('correct');
         } else {
           button.classList.add('incorrect');
@@ -132,12 +134,13 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderResult() {
     const test = tests[activeLevel];
     const total = activeQuestions.length;
-    const percentage = Math.round((score / total) * 100);
+    const finalScore = Math.min(total, Math.max(0, score));
+    const percentage = total ? Math.round((finalScore / total) * 100) : 0;
     saveBestScore(activeLevel, percentage);
     if (typeof window.recordLearningActivity === 'function') {
       window.recordLearningActivity({
         testCompleted: true,
-        correctAnswers: score,
+        correctAnswers: finalScore,
         totalAnswers: total
       });
     }
@@ -145,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="level-test-card level-test-result">
         <span class="level-test-result-icon">${percentage >= 60 ? '✓' : '↺'}</span>
         <p class="dashboard-kicker">${escapeHtml(test.title)} complete</p>
-        <h3>${score} / ${total} correct</h3>
+        <h3>${finalScore} / ${total} correct</h3>
         <p class="level-test-percentage">${percentage}%</p>
         <p class="level-test-feedback">${percentage >= 60 ? 'Strong result. Your best score has been saved.' : 'Keep practicing and try again to improve your result.'}</p>
         <button class="modal-primary level-test-retry" type="button">Try Again</button>

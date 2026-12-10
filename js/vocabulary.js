@@ -314,10 +314,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const isCorrect = selectedOption === task.correct;
 
         taskAnswers[currentTaskIndex] = { chosen: selectedOption, correct: isCorrect };
-        taskScore = Object.values(taskAnswers).filter((answer) => answer.correct).length;
+        taskScore = Math.min(
+          tasks.length,
+          Object.values(taskAnswers).filter((answer) => answer.correct).length
+        );
         if (isCorrect) {
           btn.classList.add('correct');
-          taskScore++;
         } else {
           btn.classList.add('incorrect');
           // Highlight the correct one
@@ -345,20 +347,21 @@ document.addEventListener('DOMContentLoaded', () => {
   // Render Task Completion Results
   function renderTaskResults() {
     const total = getTasksForLevel(currentTab).length;
-    const percentage = Math.round((taskScore / total) * 100);
+    const finalScore = Math.min(total, Math.max(0, taskScore));
+    const percentage = total ? Math.round((finalScore / total) * 100) : 0;
     let scores = {};
     try {
       scores = JSON.parse(localStorage.getItem(vocabularyScoreKey) || '{}');
     } catch (error) {
       scores = {};
     }
-    scores[currentTab] = taskScore;
+    scores[currentTab] = finalScore;
     localStorage.setItem(vocabularyScoreKey, JSON.stringify(scores));
     window.dispatchEvent(new CustomEvent('learning-progress-updated'));
     if (typeof window.recordLearningActivity === 'function') {
       window.recordLearningActivity({
         testCompleted: true,
-        correctAnswers: taskScore,
+        correctAnswers: finalScore,
         totalAnswers: total
       });
     }
@@ -380,7 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <p class="result-subtitle">${feedbackText}</p>
         
         <div class="result-score-box">
-          <span class="result-score-number">${taskScore} / ${total}</span>
+          <span class="result-score-number">${finalScore} / ${total}</span>
           <span class="result-score-percent">(${percentage}% correct)</span>
         </div>
 

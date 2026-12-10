@@ -377,10 +377,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const isCorrect = chosen === q.correct;
 
         questionAnswers[currentQuestionIndex] = { chosen, correct: isCorrect };
-        testScore = Object.values(questionAnswers).filter((answer) => answer.correct).length;
+        testScore = Math.min(
+          testQuestions.length,
+          Object.values(questionAnswers).filter((answer) => answer.correct).length
+        );
         if (isCorrect) {
           btn.classList.add('correct');
-          testScore++;
         } else {
           btn.classList.add('incorrect');
           // Highlight correct option
@@ -408,7 +410,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // Render Test Completion Results
   function renderTestResults() {
     const total = testQuestions.length;
-    const percentage = Math.round((testScore / total) * 100);
+    const finalScore = Math.min(total, Math.max(0, testScore));
+    const percentage = total ? Math.round((finalScore / total) * 100) : 0;
 
     const storyIndex = audiobooksData.findIndex((book) => book.id === currentBook.id);
     if (storyIndex >= 0) {
@@ -418,7 +421,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (error) {
         listeningScores = {};
       }
-      listeningScores[`story_${storyIndex + 1}`] = testScore;
+      listeningScores[`story_${storyIndex + 1}`] = finalScore;
       localStorage.setItem('listening_scores', JSON.stringify(listeningScores));
       window.dispatchEvent(new CustomEvent('learning-progress-updated'));
     }
@@ -426,7 +429,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof window.recordLearningActivity === 'function') {
       window.recordLearningActivity({
         testCompleted: true,
-        correctAnswers: testScore,
+        correctAnswers: finalScore,
         totalAnswers: total
       });
     }
@@ -448,7 +451,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <p class="result-subtitle">${feedbackText}</p>
         
         <div class="result-score-box">
-          <span class="result-score-number">${testScore}/${total} correct answers!</span>
+          <span class="result-score-number">${finalScore}/${total} correct answers!</span>
           <span class="result-score-percent">(${percentage}% accuracy for "${escapeHtml(currentBook.title)}")</span>
         </div>
 
