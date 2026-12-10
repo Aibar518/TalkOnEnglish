@@ -4,7 +4,7 @@
 
 (function setupAIService() {
   const proxyEndpoint = 'https://lumo.simajbar65.workers.dev';
-  const unavailableMessage = 'AI Service Temporarily Unavailable. Please try again in a few seconds.';
+  const unavailableMessage = 'The AI service is temporarily unavailable. Please check your connection and try again.';
   const overloadMessage = 'Сервер ИИ временно перегружен. Попробуйте нажать кнопку еще раз через несколько секунд.';
   const maxChatHistoryMessages = 20;
   const lumoSystemInstruction = {
@@ -28,12 +28,12 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
     return history;
   }
 
-  async function requestGemini(contents, systemInstruction) {
+  async function requestGemini(contents, systemInstruction, mode = 'chat') {
     const requestBody = { contents };
     if (systemInstruction) requestBody.systemInstruction = systemInstruction;
 
     async function requestModel(model) {
-      const body = { model, payload: requestBody };
+      const body = { model, mode, payload: requestBody };
       let last503 = false;
 
       for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -46,8 +46,8 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
 
           if (response.status === 503) {
             last503 = true;
-            const responseText = await response.text();
-            console.error(`Gemini 503 attempt ${attempt + 1}/3 for ${model}:`, responseText);
+            await response.text();
+            console.warn(`Gemini service unavailable; retry ${attempt + 1}/3 for ${model}.`);
             if (attempt < 2) {
               await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
               continue;
@@ -56,8 +56,8 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
           }
 
           if (response.status === 404) {
-            const responseText = await response.text();
-            console.error(`Gemini model ${model} is unavailable:`, responseText);
+            await response.text();
+            console.warn(`Gemini model ${model} is unavailable.`);
             return null;
           }
 
@@ -69,21 +69,44 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
             } catch (parseError) {
               responseJson = { raw: responseText || 'Empty response body' };
             }
-            console.error('Full AI API Response:', responseJson);
-            throw new Error(`AI Error [Status ${response.status}]: ${responseJson.error?.message || responseJson.raw || response.statusText || 'Unknown error'}`);
+            const errorBody = responseJson && typeof responseJson === 'object' ? responseJson : {};
+            const message = errorBody.error?.message || errorBody.message || errorBody.raw;
+            if (response.status === 429) {
+              const error = new Error(message || overloadMessage);
+              error.userFacing = true;
+              throw error;
+            }
+            if (response.status === 400) {
+              const error = new Error(message || 'The AI could not process this request. Please shorten the text and try again.');
+              error.userFacing = true;
+              throw error;
+            }
+            if (response.status === 403) {
+              const error = new Error(message || 'The AI service rejected this source. Open TalkOnEnglish from its approved site.');
+              error.userFacing = true;
+              throw error;
+            }
+            console.error(`AI service returned HTTP ${response.status}.`);
+            const error = new Error(message || unavailableMessage);
+            error.userFacing = true;
+            throw error;
           }
 
           const responseData = await response.json();
           const text = responseData?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (!text) {
-            console.error('Full AI Response:', responseData);
+            console.error('AI response did not contain text content.');
             throw new Error('No text content found in response');
           }
           return text;
         } catch (error) {
-          console.error(`AI API request failed for ${model}:`, error);
-          if (error.message === 'No text content found in response' || error.message.startsWith('AI Error')) throw error;
-          if (!last503) throw new Error(`AI Error [Request failed]: ${error.message || unavailableMessage}`);
+          if (error.userFacing || error.message === 'No text content found in response') {
+            throw error;
+          }
+          if (!last503) {
+            console.error(`AI API request failed for ${model}.`);
+            throw new Error(unavailableMessage);
+          }
         }
       }
 
@@ -105,8 +128,10 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
   }
 
   async function analyzeWriting(userText) {
-    const prompt = `You are an expert English writing evaluator. Analyze the user's text and provide a structured response with:\n1. Estimated CEFR Level (e.g., A2, B1, B2, C1).\n2. Key Grammar & Spelling Corrections (bullet points).\n3. Improved / More Natural Version of the text.\n4. Brief Encouraging Feedback.\n\nUser text:\n${userText}`;
-    return askGemini(prompt);
+    return requestGemini([{
+      role: 'user',
+      parts: [{ text: userText }]
+    }], null, 'grade_writing');
   }
 
   async function sendChatMessage(userMessage) {
@@ -115,12 +140,26 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
       parts: [{ text: userMessage }]
     };
     const requestHistory = limitChatHistory([...chatHistory, userTurn]);
-    const reply = await requestGemini(requestHistory, lumoSystemInstruction);
+    const reply = await requestGemini(requestHistory, lumoSystemInstruction, 'chat');
     chatHistory = limitChatHistory([...requestHistory, {
       role: 'model',
       parts: [{ text: reply }]
     }]);
     return reply;
+  }
+
+  async function getSpeakingReply(scenario, userMessage, history = []) {
+    if (!String(userMessage || '').trim()) {
+      throw new Error('Write a reply before starting the speaking practice.');
+    }
+    const conversation = Array.isArray(history)
+      ? history.filter((turn) => turn && ['user', 'model'].includes(turn.role) && Array.isArray(turn.parts)).slice(-10)
+      : [];
+    conversation.push({
+      role: 'user',
+      parts: [{ text: `Scenario: ${String(scenario || 'Everyday English conversation')}\nLearner: ${String(userMessage || '')}` }]
+    });
+    return requestGemini(conversation, null, 'speaking_reply');
   }
 
   function escapeHtml(value) {
@@ -162,5 +201,6 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
   window.askGemini = askGemini;
   window.analyzeWriting = analyzeWriting;
   window.sendChatMessage = sendChatMessage;
+  window.getSpeakingReply = getSpeakingReply;
   window.attachExplainButton = attachExplainButton;
 }());

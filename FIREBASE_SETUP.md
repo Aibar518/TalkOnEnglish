@@ -107,3 +107,16 @@ Daily activity history is retained independently of the selected display range. 
 ## 7. Enable the database in the app
 
 No separate database credentials are required. The Firestore client uses the same Firebase project config in `js/firebase-config.js` and the authenticated user session. After publishing, sign in, mark a word as learned or complete a test, then check **Firestore Database** > **Data** for the `users/{uid}` document.
+
+## 8. Deploy the Lumo Cloudflare Worker
+
+The Worker source is [`cloudflare-worker.js`](./cloudflare-worker.js). It keeps the existing endpoint and request/response format, and reads the Gemini secret only from the Worker environment.
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Workers & Pages** and select the Worker currently serving `lumo.simajbar65.workers.dev` (or create one with that name).
+2. Open **Edit code**, replace the current source with the contents of `cloudflare-worker.js`, then choose **Save and Deploy**.
+3. Open **Settings** > **Variables and Secrets**. Add `GEMINI_API_KEY` as an encrypted **Secret**, then save and deploy. Never put this value in the website or repository.
+4. Keep the existing `lumo.simajbar65.workers.dev` workers.dev address enabled. The Worker accepts requests from `https://aibar518.github.io`, `http://localhost[:port]`, and `http://127.0.0.1[:port]`.
+5. Optional: add a **Rate Limiting** binding named `RATE_LIMITER` with a limit of 12 requests per client per 60 seconds. The Worker also has an isolate-local 12-per-minute token bucket if the binding is absent or unavailable; the binding is recommended for more consistent limits across Worker isolates.
+6. Publish the site and test Lumo chat and writing review. Chat uses `mode: "chat"`; writing review uses `mode: "grade_writing"`. `speaking_reply` is available for a future speaking UI.
+
+The origin check is a browser-origin filter, not user authentication: non-browser clients can forge headers. The per-isolate fallback can reset on isolate restarts and is best-effort across isolates; use the optional Cloudflare Rate Limiting binding for stronger shared enforcement.
