@@ -288,9 +288,10 @@ export function initializeFirestoreProgressSync(app) {
 
       let progress;
       let progressChanged = false;
+      const displayName = String(user.displayName || '').trim().slice(0, 40).trim();
       const profile = {
-        email: user.email || null,
-        displayName: user.displayName || null,
+        email: user.email ? user.email.trim() : null,
+        displayName: displayName.length >= 2 ? displayName : null,
         lastLogin: serverTimestamp()
       };
 

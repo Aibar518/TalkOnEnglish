@@ -39,16 +39,34 @@ Commit/publish the updated site to GitHub Pages and test registration, email/pas
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function validProfile() {
+      return !('profile' in request.resource.data)
+             || (request.resource.data.profile is map
+                 && (!('displayName' in request.resource.data.profile)
+                     || request.resource.data.profile.displayName == null
+                     || (request.resource.data.profile.displayName is string
+                         && request.resource.data.profile.displayName.size() >= 2
+                         && request.resource.data.profile.displayName.size() <= 40))
+                 && (!('email' in request.resource.data.profile)
+                     || request.resource.data.profile.email == null
+                     || (request.resource.data.profile.email is string
+                         && request.resource.data.profile.email.size() >= 5
+                         && request.resource.data.profile.email.size() <= 100)));
+    }
+
     match /users/{userId} {
-      allow get, create, update: if request.auth != null
-                                 && request.auth.uid == userId;
+      allow get: if request.auth != null
+                 && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && validProfile();
       allow list, delete: if false;
     }
   }
 }
 ```
 
-These rules allow a signed-in user to read, create, and update only `/users/{their UID}`. They do not allow listing user documents or deleting them. Do not use open/test rules in production.
+These rules allow a signed-in user to read, create, and update only `/users/{their UID}`. Writes are rejected if `profile.displayName` is not null and is outside 2–40 characters, or if `profile.email` is not null and is outside 5–100 characters. The form additionally validates email format and password length (6–64 characters); passwords are never trimmed. Rules do not allow listing user documents or deleting them. Do not use open/test rules in production.
 
 ## 6. Progress document layout
 

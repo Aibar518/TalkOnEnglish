@@ -204,13 +204,13 @@
               <button id="auth-login-tab" class="auth-tab active" type="button" data-auth-mode="login">Login</button>
               <button id="auth-register-tab" class="auth-tab" type="button" data-auth-mode="register">Register</button>
             </div>
-            <form id="auth-form" class="auth-form">
+            <form id="auth-form" class="auth-form" novalidate>
               <label id="auth-name-row" class="auth-name-row hidden" for="auth-name">Name</label>
-              <input id="auth-name" class="auth-name-row hidden" type="text" autocomplete="name" placeholder="Your name">
+              <input id="auth-name" class="auth-name-row hidden" type="text" autocomplete="name" placeholder="Your name" minlength="2" maxlength="40">
               <label for="auth-email">Email</label>
-              <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+              <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" minlength="5" maxlength="100" required>
               <label for="auth-password">Password</label>
-              <input id="auth-password" type="password" autocomplete="current-password" placeholder="At least 6 characters" minlength="6" required>
+              <input id="auth-password" type="password" autocomplete="current-password" placeholder="6 to 64 characters" minlength="6" maxlength="64" required>
               <button id="auth-submit" class="modal-primary" type="submit">Login</button>
               <p id="auth-status" class="auth-status" role="status"></p>
             </form>

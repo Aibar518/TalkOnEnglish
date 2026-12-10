@@ -25,6 +25,11 @@ const headerAuthButton = document.getElementById('profile-button');
 const signOutButton = document.getElementById('signout-btn');
 const googleSignInButton = document.getElementById('google-signin-btn');
 const guestButton = document.getElementById('guest-signin-btn');
+const authInputLimits = {
+  name: { min: 2, max: 40 },
+  email: { min: 5, max: 100 },
+  password: { min: 6, max: 64 }
+};
 
 let auth = null;
 let synchronizeProgress = async (user) => {
@@ -64,10 +69,40 @@ function closeProfileModal() {
 }
 
 function getAccountLabel(user) {
-  if (user.displayName && user.email && user.displayName !== user.email) {
-    return `${user.displayName} (${user.email})`;
+  const displayName = getDisplayName(user);
+  if (displayName && user.email && displayName !== user.email) {
+    return `${displayName} (${user.email})`;
   }
-  return user.displayName || user.email || 'Learner';
+  return displayName || user.email || 'Learner';
+}
+
+function getDisplayName(user) {
+  const displayName = String(user?.displayName || '')
+    .trim()
+    .slice(0, authInputLimits.name.max)
+    .trim();
+  return displayName.length >= authInputLimits.name.min ? displayName : '';
+}
+
+function validateAuthInput(email, password, name) {
+  if (authMode === 'register' && name
+    && (name.length < authInputLimits.name.min || name.length > authInputLimits.name.max)) {
+    setAuthStatus('Name must be between 2 and 40 characters.', 'error');
+    return false;
+  }
+  if (email.length < authInputLimits.email.min || email.length > authInputLimits.email.max) {
+    setAuthStatus('Email must be between 5 and 100 characters.', 'error');
+    return false;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setAuthStatus('Enter a valid email address.', 'error');
+    return false;
+  }
+  if (password.length < authInputLimits.password.min || password.length > authInputLimits.password.max) {
+    setAuthStatus('Password must be between 6 and 64 characters.', 'error');
+    return false;
+  }
+  return true;
 }
 
 function setAuthMode(mode) {
@@ -106,13 +141,13 @@ function renderUser(user) {
       image.referrerPolicy = 'no-referrer';
       avatar.appendChild(image);
     } else {
-      avatar.textContent = user ? (user.displayName || user.email || 'L').charAt(0).toUpperCase() : 'G';
+      avatar.textContent = user ? (getDisplayName(user) || user.email || 'L').charAt(0).toUpperCase() : 'G';
     }
   }
 
   if (greeting) {
     greeting.textContent = user
-      ? user.displayName || user.email || 'Learner'
+      ? getDisplayName(user) || user.email || 'Learner'
       : 'Welcome, dear guest!';
   }
   if (profileStatus) profileStatus.textContent = loggedIn ? 'Signed in' : 'Ready to learn';
@@ -162,12 +197,15 @@ async function submitEmailAuth(event) {
   const email = document.getElementById('auth-email').value.trim();
   const password = document.getElementById('auth-password').value;
   const name = document.getElementById('auth-name').value.trim();
+  if (!validateAuthInput(email, password, name)) return;
   if (authSubmit) authSubmit.disabled = true;
 
   try {
     if (authMode === 'register') {
       const credential = await createUserWithEmailAndPassword(auth, email, password);
-      const displayName = name || email.split('@')[0];
+      const emailName = email.split('@')[0].trim().slice(0, authInputLimits.name.max);
+      const displayName = (name || (emailName.length >= authInputLimits.name.min ? emailName : 'Learner'))
+        .slice(0, authInputLimits.name.max);
       await updateProfile(credential.user, { displayName });
       renderUser(credential.user);
       setAuthStatus('Account created and signed in.', 'success');
