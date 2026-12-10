@@ -64,8 +64,16 @@
           </div>
           <div class="analytics-grid">
             <article class="activity-card">
-              <div class="analytics-card-heading"><h4>Last 5 Active Days Progress</h4><span class="activity-count" id="activity-count">0 / 5</span></div>
-              <div id="activity-chart" class="activity-chart" aria-label="Progress over the last five active days"></div>
+              <div class="analytics-card-heading activity-card-heading">
+                <h4>Activity Progress</h4>
+                <div class="activity-range-toggle" role="group" aria-label="Activity period">
+                  <button class="activity-range-btn" type="button" data-activity-range="7d" aria-pressed="false">7D</button>
+                  <button class="activity-range-btn active" type="button" data-activity-range="30d" aria-pressed="true">30D</button>
+                  <button class="activity-range-btn" type="button" data-activity-range="all" aria-pressed="false">All Time</button>
+                </div>
+                <span class="activity-count" id="activity-count">0 / 30 active days</span>
+              </div>
+              <div id="activity-chart" class="activity-chart" aria-label="Learning activity progress by selected period"></div>
             </article>
             <article class="overview-card">
               <div class="analytics-card-heading"><h4>All-Time Overview</h4><span class="overview-spark">↗</span></div>
@@ -224,11 +232,11 @@
       </div>
       <div id="analytics-modal" class="dashboard-modal hidden" role="dialog" aria-modal="true" aria-labelledby="analytics-modal-title">
         <div class="modal-card analytics-modal-card">
-          <button class="modal-close" type="button" data-close-modal="analytics-modal" aria-label="Close analytics">×</button>
-          <p class="dashboard-kicker">Learning Analytics</p>
-          <h2 id="analytics-modal-title">Learning Analytics &amp; Progress Report</h2>
+          <div class="analytics-modal-sticky-header">
+            <button class="analytics-back-to-menu" type="button" data-close-modal="analytics-modal">← Back to Menu</button>
+            <div><p class="dashboard-kicker">Learning Analytics</p><h2 id="analytics-modal-title">Learning Analytics &amp; Progress Report</h2></div>
+          </div>
           <div id="analytics-details" class="analytics-report-grid"></div>
-          <button class="modal-primary" type="button" data-close-modal="analytics-modal">Close</button>
         </div>
       </div>
 

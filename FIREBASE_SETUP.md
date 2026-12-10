@@ -102,6 +102,8 @@ users/{uid}
 
 Word IDs are stable level-and-word keys, for example `A1_A2:apple`. A new account starts from the progress already saved in that browser; when an existing account is opened from guest mode, guest progress is merged conservatively: learned words/favorites are unioned and better scores are retained, while daily counts use the greater value per day to avoid double counting. Cloud progress is never replaced with an empty local default. While signed out, the app continues to use local storage. Progress writes are debounced, serialized, and skipped when the saved progress has not changed.
 
+Daily activity history is retained independently of the selected display range. Analytics offers 7-day, 30-day (default), and All Time views; All Time activity is grouped by month when more than 45 daily entries exist.
+
 ## 7. Enable the database in the app
 
 No separate database credentials are required. The Firestore client uses the same Firebase project config in `js/firebase-config.js` and the authenticated user session. After publishing, sign in, mark a word as learned or complete a test, then check **Firestore Database** > **Data** for the `users/{uid}` document.

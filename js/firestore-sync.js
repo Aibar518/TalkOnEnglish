@@ -125,7 +125,7 @@ function mergeDailyActivity(cloudDays, guestDays) {
       total: Math.max(Number(cloudDay.total) || 0, Number(guestDay.total) || 0)
     });
   });
-  return [...daysByDate.values()].sort((left, right) => left.date.localeCompare(right.date)).slice(-5);
+  return [...daysByDate.values()].sort((left, right) => left.date.localeCompare(right.date));
 }
 
 function getLocalProgress() {

@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const backButtons = document.querySelectorAll('.back-to-menu-btn');
   const analyticsStorageKey = 'talkOnEnglish.analytics';
   const themeStorageKey = 'talkOnEnglish.theme';
+  let activityRange = '30d';
 
   function setLearningUiBusy(busy) {
     if (!appMain) return;
@@ -54,39 +55,133 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       dailyActivity.push({ date: today, correct: Number(correct) || 0, total: Number(total) || 0 });
     }
-    if (dailyActivity.length > 5) dailyActivity.shift();
+    dailyActivity.sort((left, right) => left.date.localeCompare(right.date));
     localStorage.setItem('daily_activity', JSON.stringify(dailyActivity));
     return dailyActivity;
   }
 
+  function getActivityPeriod(dailyActivity) {
+    const sortedDays = dailyActivity
+      .filter((day) => day && /^\d{4}-\d{2}-\d{2}$/.test(day.date))
+      .slice()
+      .sort((left, right) => left.date.localeCompare(right.date));
+
+    if (activityRange === 'all') {
+      if (sortedDays.length <= 45) {
+        return {
+          entries: sortedDays.map((day) => ({ ...day, label: day.date.slice(5).replace('-', '/') })),
+          activeDays: sortedDays.length,
+          limit: null
+        };
+      }
+
+      const byMonth = new Map();
+      sortedDays.forEach((day) => {
+        const month = day.date.slice(0, 7);
+        const totals = byMonth.get(month) || { date: month, correct: 0, total: 0 };
+        totals.correct += Number(day.correct) || 0;
+        totals.total += Number(day.total) || 0;
+        byMonth.set(month, totals);
+      });
+      return {
+        entries: [...byMonth.values()].map((month) => ({
+          ...month,
+          label: `${month.date.slice(5)}/${month.date.slice(2, 4)}`
+        })),
+        activeDays: sortedDays.length,
+        limit: null
+      };
+    }
+
+    const limit = activityRange === '7d' ? 7 : 30;
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const startDate = new Date(today);
+    startDate.setUTCDate(startDate.getUTCDate() - limit + 1);
+    const start = startDate.toISOString().slice(0, 10);
+    const end = today.toISOString().slice(0, 10);
+    const entries = sortedDays
+      .filter((day) => day.date >= start && day.date <= end)
+      .map((day) => ({ ...day, label: day.date.slice(5).replace('-', '/') }));
+    return { entries, activeDays: entries.length, limit };
+  }
+
+  function renderActivityRangeButtons() {
+    return [
+      ['7d', '7D'],
+      ['30d', '30D'],
+      ['all', 'All Time']
+    ].map(([range, label]) => `
+      <button class="activity-range-btn ${activityRange === range ? 'active' : ''}" type="button" data-activity-range="${range}" aria-pressed="${activityRange === range}">
+        ${label}
+      </button>
+    `).join('');
+  }
+
+  function updateActivityRangeControls() {
+    document.querySelectorAll('[data-activity-range]').forEach((button) => {
+      const active = button.dataset.activityRange === activityRange;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function renderActivityReportList(period) {
+    const activityList = document.getElementById('analytics-days');
+    if (!activityList) return;
+    activityList.innerHTML = period.entries.length
+      ? period.entries.map((day) => `<div class="analytics-day"><strong>${day.label}</strong><span>${day.correct} / ${day.total} correct</span></div>`).join('')
+      : '<span class="analytics-empty">No activity in this period yet.</span>';
+  }
+
+  function getLearningStreak() {
+    const activeDates = new Set(readDailyActivity().map((day) => day.date));
+    const cursor = new Date();
+    cursor.setUTCHours(0, 0, 0, 0);
+    if (!activeDates.has(cursor.toISOString().slice(0, 10))) {
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+
+    let streak = 0;
+    while (activeDates.has(cursor.toISOString().slice(0, 10))) {
+      streak += 1;
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+    return streak;
+  }
+
   function renderAnalytics(analytics) {
     const activityChart = document.getElementById('activity-chart');
-    const activeDays = readDailyActivity();
-    const maxAccuracy = Math.max(1, ...activeDays.map((day) => Number(day.total) ? (Number(day.correct) / Number(day.total)) * 100 : 0));
+    const period = getActivityPeriod(readDailyActivity());
+    const maxAccuracy = Math.max(1, ...period.entries.map((day) => Number(day.total) ? (Number(day.correct) / Number(day.total)) * 100 : 0));
     if (activityChart) {
-      activityChart.innerHTML = activeDays.length
-        ? activeDays.map((day) => {
+      activityChart.innerHTML = period.entries.length
+        ? period.entries.map((day) => {
           const accuracy = Number(day.total) ? Math.round((Number(day.correct) / Number(day.total)) * 100) : 0;
           const height = Math.max(22, (accuracy / maxAccuracy) * 100);
-          const dateLabel = day.date.slice(5).replace('-', '/');
-          return `<div class="activity-column" title="${day.correct} / ${day.total} correct"><span class="activity-score">${accuracy}%</span><span class="activity-bar" style="height: ${height}%" aria-label="${accuracy}% accuracy on ${dateLabel}"></span><span class="activity-date">${dateLabel}</span><span class="activity-total">${day.correct}/${day.total}</span></div>`;
+          return `<div class="activity-column" title="${day.correct} / ${day.total} correct"><span class="activity-score">${accuracy}%</span><span class="activity-bar" style="height: ${height}%" aria-label="${accuracy}% accuracy on ${day.label}"></span><span class="activity-date">${day.label}</span><span class="activity-total">${day.correct}/${day.total}</span></div>`;
         }).join('')
-        : '<span class="activity-empty">Start a module to see your activity here.</span>';
+        : '<span class="activity-empty">No activity in this period yet.</span>';
     }
     const totalAnswers = Math.max(0, Number(analytics.totalAnswers) || 0);
     const correctAnswers = Math.max(0, Number(analytics.correctAnswers) || 0);
     const accuracy = totalAnswers ? Math.round((correctAnswers / totalAnswers) * 100) : 0;
-    document.getElementById('activity-count').textContent = `${activeDays.length} / 5`;
+    document.getElementById('activity-count').textContent = period.limit
+      ? `${period.activeDays} / ${period.limit} active days`
+      : `${period.activeDays} active days`;
     document.getElementById('tests-completed').textContent = analytics.testsCompleted || 0;
     document.getElementById('accuracy-rate').textContent = `${accuracy}%`;
     document.getElementById('topics-completed').textContent = analytics.topicsCompleted || 0;
     document.getElementById('stories-read').textContent = analytics.storiesRead || 0;
-    document.getElementById('dashboard-streak-value').textContent = `${activeDays.length} day${activeDays.length === 1 ? '' : 's'}`;
+    const streak = getLearningStreak();
+    document.getElementById('dashboard-streak-value').textContent = `${streak} day${streak === 1 ? '' : 's'}`;
     const accuracyRing = document.getElementById('accuracy-ring');
     if (accuracyRing) {
       accuracyRing.style.setProperty('--accuracy', accuracy);
       accuracyRing.dataset.level = accuracy >= 80 ? 'high' : accuracy >= 60 ? 'medium' : 'low';
     }
+    updateActivityRangeControls();
+    renderActivityReportList(period);
   }
 
   function applyTheme(theme) {
@@ -122,6 +217,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!event.target.closest('button')) openProfileModal();
     });
     localStorage.removeItem('gemini_api_key');
+    document.addEventListener('click', (event) => {
+      const rangeButton = event.target.closest?.('[data-activity-range]');
+      if (!rangeButton) return;
+      activityRange = rangeButton.dataset.activityRange;
+      renderAnalytics(readAnalytics());
+    });
     document.getElementById('report-button')?.addEventListener('click', openAnalyticsModal);
   }
 
@@ -149,7 +250,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const analytics = readAnalytics();
     const totalAnswers = Number(analytics.totalAnswers) || 0;
     const accuracy = totalAnswers ? Math.round(((Number(analytics.correctAnswers) || 0) / totalAnswers) * 100) : 0;
-    const dailyActivity = readDailyActivity();
     let grammarTopics = [];
     let readingStories = [];
     let listeningStories = [];
@@ -176,17 +276,19 @@ document.addEventListener('DOMContentLoaded', () => {
       const result = reading[story.id];
       return scoreRow(`${story.title} ${story.level ? `(${story.level})` : ''}`, result ? `${result.score} / ${result.total}` : 'Not taken');
     }).join('');
-    const days = dailyActivity.length ? dailyActivity.map((day) => `<div class="analytics-day"><strong>${day.date}</strong><span>${day.correct} / ${day.total} correct</span></div>`).join('') : '<span class="analytics-empty">No completed tests yet.</span>';
-
     details.innerHTML = `
       <section class="analytics-report-section analytics-summary"><h3>📊 All-Time Summary</h3><div class="analytics-summary-value">${accuracy}%</div><p>Accuracy across ${analytics.testsCompleted || 0} completed tests</p></section>
-      <section class="analytics-report-section"><h3>📅 Rolling 5-Day Active Progress</h3><div class="analytics-days">${days}</div></section>
+      <section class="analytics-report-section analytics-activity-report">
+        <div class="analytics-activity-heading"><h3>📅 Activity by Period</h3><div class="activity-range-toggle" role="group" aria-label="Activity period">${renderActivityRangeButtons()}</div></div>
+        <div class="analytics-days" id="analytics-days"></div>
+      </section>
       <section class="analytics-report-section"><h3>📚 Vocabulary</h3><div class="analytics-report-list">${vocabularyRows}</div></section>
       <section class="analytics-report-section"><h3>🎧 Listening</h3><div class="analytics-report-list">${listeningRows}</div></section>
       <section class="analytics-report-section"><h3>✍️ Writing / Grammar</h3><div class="analytics-report-list">${grammarRows || '<span class="analytics-empty">No grammar results yet.</span>'}</div></section>
       <section class="analytics-report-section"><h3>📖 Reading</h3><div class="analytics-report-list">${readingRows || '<span class="analytics-empty">No reading results yet.</span>'}</div></section>
       <section class="analytics-report-section"><h3>🎯 Level Tests</h3><div class="analytics-report-list">${scoreRow('A2 Level Test', levelTests.A2 === undefined ? 'Not taken yet' : `${levelTests.A2}%`)}${scoreRow('B2 Level Test', levelTests.B2 === undefined ? 'Not taken yet' : `${levelTests.B2}%`)}</div></section>
     `;
+    renderAnalytics(analytics);
     modal.classList.remove('hidden');
   }
 

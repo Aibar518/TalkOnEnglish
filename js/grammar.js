@@ -191,6 +191,8 @@ document.addEventListener('DOMContentLoaded', () => {
           <h3 class="theory-title">${escapeHtml(topic.title)}</h3>
         </div>
         <div class="theory-content-area">
+          ${topic.explanation ? `<div class="grammar-topic-overview">${formatExplanation(escapeHtml(topic.explanation))}</div>` : ''}
+          ${renderRuleNavigation(topic)}
           ${theoryHtml}
         </div>
         <div class="theory-footer">
@@ -205,9 +207,118 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('start-practice-btn')?.addEventListener('click', () => {
       startPractice(topic);
     });
+    initializeGrammarRuleNavigation(topic);
     if (topic.id === 'tenses') {
       initializeTenseMiniQuizzes();
     }
+  }
+
+  function getTenseGroup(title) {
+    const match = String(title || '').match(/\b(Present|Past|Future)\b/i);
+    return match ? match[1].toLowerCase() : '';
+  }
+
+  function getRuleLabel(card, index) {
+    return String(card.title || card.subtitle || `Rule ${index + 1}`).replace(/^\d+\.\s*/, '');
+  }
+
+  function renderRuleNavigation(topic) {
+    const cards = topic.cards || [];
+    if (!cards.length) return '';
+
+    if (topic.id === 'tenses') {
+      const groups = [
+        { id: 'present', label: 'Present' },
+        { id: 'past', label: 'Past' },
+        { id: 'future', label: 'Future' }
+      ];
+      return `
+        <nav class="grammar-rule-navigation" aria-label="${escapeHtml(topic.title)} subtopics">
+          <div class="grammar-rule-groups" role="group" aria-label="Tense group">
+            ${groups.map((group) => `<button class="grammar-rule-tab ${group.id === 'present' ? 'active' : ''}" type="button" data-tense-group-button="${group.id}" aria-pressed="${group.id === 'present'}">${group.label}</button>`).join('')}
+            <button class="grammar-rule-tab" type="button" data-rule-mode="all" aria-pressed="false">All Rules</button>
+          </div>
+          <div class="grammar-rule-subnav">
+            ${groups.map((group) => `
+              <div class="grammar-rule-tabs" data-tense-subnav-group="${group.id}" ${group.id === 'present' ? '' : 'hidden'}>
+                ${cards.map((card, index) => getTenseGroup(card.title || card.subtitle) === group.id
+                  ? `<button class="grammar-rule-tab" type="button" data-rule-index="${index}" aria-pressed="false">${escapeHtml(getRuleLabel(card, index))}</button>`
+                  : '').join('')}
+              </div>
+            `).join('')}
+          </div>
+        </nav>
+      `;
+    }
+
+    return `
+      <nav class="grammar-rule-navigation grammar-rule-tabs" aria-label="${escapeHtml(topic.title)} rules">
+        <button class="grammar-rule-tab" type="button" data-rule-mode="all" aria-pressed="false">All Rules</button>
+        ${cards.map((card, index) => `<button class="grammar-rule-tab ${index === 0 ? 'active' : ''}" type="button" data-rule-index="${index}" aria-pressed="${index === 0}">${escapeHtml(getRuleLabel(card, index))}</button>`).join('')}
+      </nav>
+    `;
+  }
+
+  function initializeGrammarRuleNavigation(topic) {
+    const navigation = theoryBox.querySelector('.grammar-rule-navigation');
+    if (!navigation) return;
+
+    const cards = theoryBox.querySelectorAll('.grammar-card[data-rule-index]');
+    const isTenses = topic.id === 'tenses';
+    let activeMode = isTenses ? 'group' : 'rule';
+    let activeGroup = isTenses ? 'present' : '';
+    let activeIndex = 0;
+
+    function renderSelection() {
+      cards.forEach((card) => {
+        const index = Number(card.dataset.ruleIndex);
+        const visible = activeMode === 'all'
+          || (activeMode === 'group' && card.dataset.ruleGroup === activeGroup)
+          || (activeMode === 'rule' && index === activeIndex);
+        card.hidden = !visible;
+      });
+
+      navigation.querySelectorAll('[data-tense-subnav-group]').forEach((subnav) => {
+        subnav.hidden = activeMode === 'all' || subnav.dataset.tenseSubnavGroup !== activeGroup;
+      });
+      navigation.querySelectorAll('[data-tense-group-button]').forEach((button) => {
+        const active = activeMode !== 'all' && button.dataset.tenseGroupButton === activeGroup;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      navigation.querySelectorAll('[data-rule-index]').forEach((button) => {
+        const active = activeMode === 'rule' && Number(button.dataset.ruleIndex) === activeIndex;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      const allRulesButton = navigation.querySelector('[data-rule-mode="all"]');
+      if (allRulesButton) {
+        allRulesButton.classList.toggle('active', activeMode === 'all');
+        allRulesButton.setAttribute('aria-pressed', String(activeMode === 'all'));
+      }
+    }
+
+    navigation.addEventListener('click', (event) => {
+      const allRulesButton = event.target.closest('[data-rule-mode="all"]');
+      const groupButton = event.target.closest('[data-tense-group-button]');
+      const ruleButton = event.target.closest('[data-rule-index]');
+
+      if (allRulesButton) {
+        activeMode = 'all';
+      } else if (groupButton) {
+        activeMode = 'group';
+        activeGroup = groupButton.dataset.tenseGroupButton;
+      } else if (ruleButton) {
+        activeMode = 'rule';
+        activeIndex = Number(ruleButton.dataset.ruleIndex);
+        activeGroup = ruleButton.closest('[data-tense-subnav-group]')?.dataset.tenseSubnavGroup || '';
+      } else {
+        return;
+      }
+      renderSelection();
+    });
+
+    renderSelection();
   }
 
   // Convert plain-text explanation to styled HTML
@@ -236,9 +347,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Build one rule card: title + formula badge + bro explanation + mistake + examples
   function renderGrammarCard(card, topic, index) {
     const title = card.title || card.subtitle || '';
+    const ruleGroup = topic?.id === 'tenses' ? getTenseGroup(title) : '';
 
     return `
-      <article class="grammar-card">
+      <article class="grammar-card" data-rule-index="${index}" ${ruleGroup ? `data-rule-group="${ruleGroup}"` : ''}>
         ${title ? `<h4 class="grammar-card-subtitle">${escapeHtml(title)}</h4>` : ''}
         ${card.formula ? `<div class="formula-badge">${escapeHtml(card.formula)}</div>` : ''}
         ${card.bro_explanation ? `
