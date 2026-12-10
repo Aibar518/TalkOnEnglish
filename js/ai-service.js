@@ -3,14 +3,12 @@
  */
 
 (function setupAIService() {
-  const unavailableMessage = 'AI Service Temporarily Unavailable. Please check your API key or try again in a few seconds.';
+  const proxyEndpoint = 'https://lumo.simajbar65.workers.dev';
+  const unavailableMessage = 'AI Service Temporarily Unavailable. Please try again in a few seconds.';
   const overloadMessage = 'Сервер ИИ временно перегружен. Попробуйте нажать кнопку еще раз через несколько секунд.';
 
   async function askGemini(prompt) {
     const apiKey = localStorage.getItem('gemini_api_key')?.trim();
-    if (!apiKey) {
-      throw new Error('Please set your Gemini API Key in Profile.');
-    }
 
     const requestBody = {
       contents: [{
@@ -20,7 +18,10 @@
     };
 
     async function requestModel(model) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const endpoint = apiKey
+        ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
+        : proxyEndpoint;
+      const body = apiKey ? requestBody : { model, payload: requestBody };
       let last503 = false;
 
       for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -28,7 +29,7 @@
           const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(requestBody)
+            body: JSON.stringify(body)
           });
 
           if (response.status === 503) {
@@ -50,19 +51,19 @@
             } catch (parseError) {
               responseJson = { raw: responseText || 'Empty response body' };
             }
-            console.error('Full Gemini API Response:', responseJson);
+            console.error('Full AI API Response:', responseJson);
             throw new Error(`AI Error [Status ${response.status}]: ${responseJson.error?.message || responseJson.raw || response.statusText || 'Unknown error'}`);
           }
 
           const responseData = await response.json();
           const text = responseData?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (!text) {
-            console.error('Full Gemini Payload:', responseData);
+            console.error('Full AI Response:', responseData);
             throw new Error('No text content found in response');
           }
           return text;
         } catch (error) {
-          console.error(`Gemini API request failed for ${model}:`, error);
+          console.error(`AI API request failed for ${model}:`, error);
           if (error.message === 'No text content found in response' || error.message.startsWith('AI Error')) throw error;
           if (!last503) throw new Error(`AI Error [Request failed]: ${error.message || unavailableMessage}`);
         }
@@ -71,7 +72,7 @@
       return null;
     }
 
-    const primaryResult = await requestModel('gemini-3.6-flash');
+    const primaryResult = await requestModel('gemini-2.5-flash');
     if (primaryResult) return primaryResult;
     throw new Error(overloadMessage);
   }

@@ -126,7 +126,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const dot = document.getElementById('ai-key-dot');
       if (dot) {
         dot.classList.toggle('is-set', hasKey);
-        dot.setAttribute('aria-label', hasKey ? 'Gemini API key saved' : 'Gemini API key not set');
+        dot.setAttribute(
+          'aria-label',
+          hasKey ? 'Built-in AI active; personal Gemini API key saved' : 'Built-in AI active; using proxy'
+        );
       }
     };
     document.getElementById('ai-key-button')?.addEventListener('click', () => document.getElementById('profile-modal').classList.remove('hidden'));

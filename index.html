@@ -29,7 +29,7 @@
             <span class="theme-icon" aria-hidden="true">🌙</span>
             <span class="theme-label">Dark mode</span>
           </button>
-          <button id="ai-key-button" class="ai-key-button" type="button" title="Set Gemini API Key to enable AI explanation"><span aria-hidden="true">🔑</span> AI Key <span id="ai-key-dot" class="ai-key-dot" aria-label="Gemini API key not set"></span></button>
+          <button id="ai-key-button" class="ai-key-button" type="button" title="Built-in AI is active; add an optional personal Gemini API key"><span aria-hidden="true">🔑</span> AI Settings <span id="ai-key-dot" class="ai-key-dot" aria-label="Built-in AI active; no personal API key"></span></button>
           <div class="user-profile-badge">
             <span class="profile-avatar" aria-hidden="true">G</span>
             <div class="profile-copy">
@@ -220,7 +220,7 @@
             </div>
           </div>
 
-          <div class="ai-settings"><h3>AI Assistant Settings</h3><label for="gemini-api-key">Gemini API Key</label><input id="gemini-api-key" type="password" autocomplete="off" placeholder="Paste your API key"><button id="save-gemini-key" class="modal-primary" type="button">Save Key</button><small>Get a free key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.</small><p id="gemini-key-status" class="ai-key-status" role="status"></p></div>
+          <div class="ai-settings"><h3>AI Assistant Settings</h3><p>Built-in AI is active automatically; you can use it without an API key. Optionally add your own Gemini API key to use your personal limits instead.</p><label for="gemini-api-key">Optional personal Gemini API Key (BYOK)</label><input id="gemini-api-key" type="password" autocomplete="off" placeholder="Optional — paste your API key"><button id="save-gemini-key" class="modal-primary" type="button">Save Personal Key</button><small>Get a key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>. Your key is stored on this device only.</small><p id="gemini-key-status" class="ai-key-status" role="status"></p></div>
         </div>
       </div>
       <div id="analytics-modal" class="dashboard-modal hidden" role="dialog" aria-modal="true" aria-labelledby="analytics-modal-title">
