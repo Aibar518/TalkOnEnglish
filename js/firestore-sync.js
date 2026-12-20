@@ -19,6 +19,7 @@ const userProgressStorageKeys = [
   'listening_scores',
   'level_tests_scores',
   'talkOnEnglish.analytics',
+  'talkOnEnglish.topicStats',
   'daily_activity',
   progressOwnerStorageKey
 ];
@@ -128,6 +129,25 @@ function mergeDailyActivity(cloudDays, guestDays) {
   return [...daysByDate.values()].sort((left, right) => left.date.localeCompare(right.date));
 }
 
+function mergeTopicStats(cloudStats, localStats) {
+  const merged = { ...cloudStats };
+  Object.entries(localStats).forEach(([key, local]) => {
+    const cloud = merged[key];
+    if (!cloud) { merged[key] = local; return; }
+    const localDate = Date.parse(local.lastPracticed || '') || 0;
+    const cloudDate = Date.parse(cloud.lastPracticed || '') || 0;
+    merged[key] = {
+      ...cloud,
+      ...local,
+      attempts: (Number(cloud.attempts) || 0) + (Number(local.attempts) || 0),
+      errors: (Number(cloud.errors) || 0) + (Number(local.errors) || 0),
+      name: localDate > cloudDate ? local.name : cloud.name,
+      lastPracticed: new Date(Math.max(localDate, cloudDate)).toISOString()
+    };
+  });
+  return merged;
+}
+
 function getLocalProgress() {
   return {
     vocabulary: {
@@ -152,7 +172,8 @@ function getLocalProgress() {
     analytics: {
       summary: readObject('talkOnEnglish.analytics'),
       dailyActivity: readArray('daily_activity')
-    }
+    },
+    topicStats: readObject('talkOnEnglish.topicStats')
   };
 }
 
@@ -182,7 +203,8 @@ function normalizeProgress(progress) {
     analytics: {
       summary: asObject(analytics.summary),
       dailyActivity: asArray(analytics.dailyActivity)
-    }
+    },
+    topicStats: asObject(data.topicStats)
   };
 }
 
@@ -204,7 +226,8 @@ function mergeGuestProgress(cloud, guest) {
     analytics: {
       summary: mergeNumericMaps(cloud.analytics.summary, guest.analytics.summary),
       dailyActivity: mergeDailyActivity(cloud.analytics.dailyActivity, guest.analytics.dailyActivity)
-    }
+    },
+    topicStats: mergeTopicStats(cloud.topicStats, guest.topicStats)
   };
 }
 
@@ -220,6 +243,7 @@ function restoreLocalProgress(progress, uid) {
   localStorage.setItem('level_tests_scores', JSON.stringify(progress.tests.bestScores));
   localStorage.setItem('talkOnEnglish.analytics', JSON.stringify(progress.analytics.summary));
   localStorage.setItem('daily_activity', JSON.stringify(progress.analytics.dailyActivity));
+  localStorage.setItem('talkOnEnglish.topicStats', JSON.stringify(progress.topicStats));
   localStorage.setItem(progressOwnerStorageKey, uid);
 }
 

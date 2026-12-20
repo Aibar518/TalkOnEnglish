@@ -851,6 +851,15 @@ body {
 .analytics-day strong { color: var(--color-text-primary); display: block; font-size: 0.8rem; }
 .analytics-day span { color: var(--color-text-muted); display: block; font-size: 0.7rem; margin-top: 0.2rem; }
 .analytics-empty { color: var(--color-text-muted); font-size: 0.85rem; }
+.focus-areas-section { grid-column: 1 / -1; }
+.focus-topic-list { display: grid; gap: 0.6rem; }
+.focus-topic-row { align-items: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr) auto auto; padding: 0.75rem; }
+.focus-topic-row strong, .focus-topic-row span { display: block; }
+.focus-topic-row strong { color: var(--color-text-primary); font-size: 0.88rem; }
+.focus-topic-row span { color: var(--color-text-muted); font-size: 0.74rem; margin-top: 0.2rem; }
+.focus-topic-row b { color: var(--color-primary); font-size: 0.9rem; }
+.focus-practice-btn { background: var(--color-primary-light); border: 1px solid var(--color-primary); border-radius: var(--radius-sm); color: var(--color-primary); cursor: pointer; font-weight: 700; padding: 0.45rem 0.7rem; }
+@media (max-width: 600px) { .focus-topic-row { grid-template-columns: minmax(0, 1fr) auto; } .focus-topic-row .focus-practice-btn { grid-column: 1 / -1; } }
 .modal-close { background: transparent; border: 0; color: var(--color-text-muted); cursor: pointer; font-size: 1.5rem; line-height: 1; position: absolute; right: 1rem; top: 1rem; }
 .modal-icon { display: block; font-size: 2.5rem; margin-bottom: 0.8rem; }
 .modal-card h2 { margin-bottom: 0.65rem; }

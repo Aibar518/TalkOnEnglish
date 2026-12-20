@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const backButtons = document.querySelectorAll('.back-to-menu-btn');
   const analyticsStorageKey = 'talkOnEnglish.analytics';
   const themeStorageKey = 'talkOnEnglish.theme';
+  const topicStatsStorageKey = 'talkOnEnglish.topicStats';
   let activityRange = '30d';
 
   function setLearningUiBusy(busy) {
@@ -35,6 +36,37 @@ document.addEventListener('DOMContentLoaded', () => {
   function saveAnalytics(analytics) {
     localStorage.setItem(analyticsStorageKey, JSON.stringify(analytics));
   }
+
+  function readTopicStats() { return readStorageObject(topicStatsStorageKey); }
+
+  window.recordTopicPractice = (name, correct, total, category = 'general', topicId = '') => {
+    const cleanName = String(name || '').trim().slice(0, 100);
+    const safeTotal = Math.max(0, Number(total) || 0);
+    const safeCorrect = Math.min(safeTotal, Math.max(0, Number(correct) || 0));
+    if (!cleanName || !safeTotal) return;
+    const stats = readTopicStats();
+    const key = `${category}:${topicId || cleanName}`;
+    const current = stats[key] || { name: cleanName, category, attempts: 0, errors: 0 };
+    current.name = cleanName;
+    current.category = category;
+    current.attempts = (Number(current.attempts) || 0) + safeTotal;
+    current.errors = (Number(current.errors) || 0) + safeTotal - safeCorrect;
+    current.lastPracticed = new Date().toISOString();
+    stats[key] = current;
+    localStorage.setItem(topicStatsStorageKey, JSON.stringify(stats));
+    window.dispatchEvent(new CustomEvent('learning-progress-updated'));
+  };
+
+  window.getWeakTopics = (limit = 3) => Object.entries(readTopicStats())
+    .map(([id, item]) => {
+      const attempts = Math.max(0, Number(item.attempts) || 0);
+      const errors = Math.min(attempts, Math.max(0, Number(item.errors) || 0));
+      return { id, name: String(item.name || id), category: String(item.category || 'general'), attempts, errors,
+        accuracy: attempts ? Math.round(((attempts - errors) / attempts) * 100) : 100, lastPracticed: item.lastPracticed || '' };
+    })
+    .filter((item) => item.attempts >= 3 && item.errors > 0)
+    .sort((a, b) => a.accuracy - b.accuracy || b.errors - a.errors || b.attempts - a.attempts)
+    .slice(0, Math.max(0, Number(limit) || 0));
 
   function readDailyActivity() {
     try {
@@ -265,6 +297,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const scoreRow = (label, value) => `<div class="analytics-report-row"><span>${label}</span><strong>${value}</strong></div>`;
+    const weakTopics = window.getWeakTopics?.(3) || [];
+    const focusRows = weakTopics.length ? weakTopics.map((topic) => `<div class="focus-topic-row"><div><strong>${escapeHtml(topic.name)}</strong><span>${topic.errors} errors · ${topic.attempts} questions · last practiced ${topic.lastPracticed ? new Date(topic.lastPracticed).toLocaleDateString() : 'recently'}</span></div><b>${topic.accuracy}%</b><button class="focus-practice-btn" type="button" data-focus-category="${escapeHtml(topic.category)}" data-focus-id="${escapeHtml(topic.id.split(':').slice(1).join(':'))}">Practice</button></div>`).join('') : '<p class="analytics-empty">Complete more exercises to discover your focus areas. At least 3 answers per topic are needed.</p>';
     const vocabularyRows = ['A1_A2', 'B1_B2', 'C1_C2', 'full_practice'].map((key) => scoreRow(key === 'full_practice' ? 'Full Practice' : key.replace('_', '-'), vocabulary[key] === undefined ? 'Not taken' : `${vocabulary[key]} / ${key === 'full_practice' ? 30 : 15}`)).join('');
     const listeningRows = (listeningStories.length ? listeningStories : [1, 2, 3, 4, 5, 6].map((id) => ({ title: `Story ${id}`, level: '' }))).map((story, index) => scoreRow(`${story.title} ${story.level ? `(${story.level})` : ''}`, listening[`story_${index + 1}`] === undefined ? 'Not taken' : `${listening[`story_${index + 1}`]} / ${listeningTotals[`story_${index + 1}`] || 0}`)).join('');
     const grammarRows = (grammarTopics.length ? grammarTopics : Object.keys(grammar)).map((topic) => {
@@ -278,6 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }).join('');
     details.innerHTML = `
       <section class="analytics-report-section analytics-summary"><h3>📊 All-Time Summary</h3><div class="analytics-summary-value">${accuracy}%</div><p>Accuracy across ${analytics.testsCompleted || 0} completed tests</p></section>
+      <section class="analytics-report-section focus-areas-section"><h3>🎯 Focus Areas / Weak Topics</h3><div class="focus-topic-list">${focusRows}</div></section>
       <section class="analytics-report-section analytics-activity-report">
         <div class="analytics-activity-heading"><h3>📅 Activity by Period</h3><div class="activity-range-toggle" role="group" aria-label="Activity period">${renderActivityRangeButtons()}</div></div>
         <div class="analytics-days" id="analytics-days"></div>
@@ -291,6 +326,18 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAnalytics(analytics);
     modal.classList.remove('hidden');
   }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('.focus-practice-btn');
+    if (!button) return;
+    const category = button.dataset.focusCategory;
+    const id = button.dataset.focusId;
+    document.getElementById('analytics-modal')?.classList.add('hidden');
+    const module = category === 'grammar' ? 'writing' : category === 'vocabulary' ? 'vocabulary' : category === 'listening' ? 'listening' : category === 'reading' ? 'reading' : id === 'A2' || id === 'B2' ? `${id.toLowerCase()}-test` : 'writing';
+    document.querySelector(`.menu-card[data-module="${module}"]`)?.click();
+    if (category === 'grammar') setTimeout(() => document.querySelector(`.grammar-topic-btn[data-topic-id="${CSS.escape(id)}"]`)?.click(), 0);
+    if (category === 'vocabulary') setTimeout(() => document.querySelector(`[data-tab="test_${CSS.escape(id)}"]`)?.click(), 0);
+  });
 
   function renderModuleProgress() {
     let vocabularyScores = {};

@@ -179,6 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 		window.dispatchEvent(new CustomEvent('learning-progress-updated'));
 		if (typeof window.recordLearningActivity === 'function') {
+			window.recordTopicPractice?.(`Reading: ${currentArticle.title}`, score, total, 'reading', currentArticle.id);
 			window.recordLearningActivity({
 				testCompleted: true,
 				correctAnswers: score,

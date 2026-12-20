@@ -638,6 +638,7 @@ document.addEventListener('DOMContentLoaded', () => {
     practiceScore = getPracticeScore();
     const pct   = Math.round((practiceScore / total) * 100);
     const icon  = currentTopic?.icon || '';
+    window.recordTopicPractice?.(currentTopic?.title || 'Grammar', practiceScore, total, 'grammar', currentTopic?.id || '');
 
     let grammarProgress = {};
     let grammarTotals = {};

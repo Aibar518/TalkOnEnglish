@@ -17,10 +17,32 @@ For questions about TalkOnEnglish or how to navigate it, answer the question dir
 
 For general conversation and English questions, respond naturally in the user's language. Explain English rules or word differences in Russian when asked in Russian, with clear English examples. When the user is practicing in English, continue in English. Correct English only when an error interferes with meaning or the user asks for corrections. Do not criticize Russian slang, borrowed English words, or natural code-switching in Russian.
 
-Treat this as an ongoing conversation: remember the preceding turns, refer to them when relevant, and do not greet the user again in the middle of a conversation. Be warm, clear, and concise rather than sounding like a scripted bot.`
+Treat this as an ongoing conversation: remember the preceding turns, refer to them when relevant, and do not greet the user again in the middle of a conversation. Be warm, clear, and concise rather than sounding like a scripted bot.
+
+Use plain, readable text only. Do not output raw Markdown or LaTeX markers such as ###, **, *, >, backticks, $...$, or \\rightarrow. Use ordinary line breaks, numbered items (1., 2.), simple hyphen bullets (-), and -> for arrows.`
     }]
   };
   let chatHistory = [];
+
+  function sanitizeLumoText(value) {
+    return String(value || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/\$\s*\\rightarrow\s*\$/g, '->')
+      .replace(/\\(?:rightarrow|to)\b/g, '->')
+      .replace(/\$\s*->\s*\$/g, '->')
+      .replace(/\$([^$\n]*)\$/g, '$1')
+      .replace(/^[ \t]{0,3}#{1,6}[ \t]*/gm, '')
+      .replace(/^[ \t]*\*[ \t]+/gm, '- ')
+      .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+      .replace(/\*([^*\n]+)\*/g, '$1')
+      .replace(/\*+/g, '')
+      .replace(/_{1,2}([^_\n]+)_{1,2}/g, '$1')
+      .replace(/`+/g, '')
+      .replace(/^[ \t]*>+[ \t]?/gm, '')
+      .replace(/\n[\t ]*\n(?:[\t ]*\n)+/g, '\n\n')
+      .trim();
+  }
+  window.sanitizeLumoText = sanitizeLumoText;
 
   function limitChatHistory(contents) {
     const history = contents.slice(-maxChatHistoryMessages);
@@ -98,7 +120,7 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
             console.error('AI response did not contain text content.');
             throw new Error('No text content found in response');
           }
-          return text;
+          return sanitizeLumoText(text);
         } catch (error) {
           if (error.userFacing || error.message === 'No text content found in response') {
             throw error;
@@ -140,7 +162,12 @@ Treat this as an ongoing conversation: remember the preceding turns, refer to th
       parts: [{ text: userMessage }]
     };
     const requestHistory = limitChatHistory([...chatHistory, userTurn]);
-    const reply = await requestGemini(requestHistory, lumoSystemInstruction, 'chat');
+    const weakTopics = typeof window.getWeakTopics === 'function' ? window.getWeakTopics(3) : [];
+    const focusContext = weakTopics.length
+      ? `\nLearner focus areas (use only when relevant; offer short optional practice): ${weakTopics.map((topic) => `${topic.name} (${topic.accuracy}% accuracy)`).join('; ')}.`
+      : '';
+    const chatInstruction = focusContext ? { parts: [{ text: `${lumoSystemInstruction.parts[0].text}${focusContext}` }] } : lumoSystemInstruction;
+    const reply = await requestGemini(requestHistory, chatInstruction, 'chat');
     chatHistory = limitChatHistory([...requestHistory, {
       role: 'model',
       parts: [{ text: reply }]

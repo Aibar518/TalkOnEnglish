@@ -96,6 +96,13 @@ users/{uid}
     analytics:
       summary: { ... }
       dailyActivity: [ ... ]
+    topicStats:
+      "grammar:present-simple":
+        name: "Present Simple"
+        category: "grammar"
+        attempts: 8
+        errors: 3
+        lastPracticed: "2026-12-20T12:00:00.000Z"
   createdAt
   updatedAt
 ```
@@ -103,6 +110,8 @@ users/{uid}
 Word IDs are stable level-and-word keys, for example `A1_A2:apple`. A new account starts from the progress already saved in that browser; when an existing account is opened from guest mode, guest progress is merged conservatively: learned words/favorites are unioned and better scores are retained, while daily counts use the greater value per day to avoid double counting. Cloud progress is never replaced with an empty local default. While signed out, the app continues to use local storage. Progress writes are debounced, serialized, and skipped when the saved progress has not changed.
 
 Daily activity history is retained independently of the selected display range. Analytics offers 7-day, 30-day (default), and All Time views; All Time activity is grouped by month when more than 45 daily entries exist.
+
+Per-topic practice is stored in `progress.topicStats` and `talkOnEnglish.topicStats` in local storage. Each entry keeps the skill/topic name, category, cumulative answered-question count (`attempts`), cumulative incorrect answers (`errors`), and ISO timestamp of the latest practice. Focus Areas shows up to three topics after at least three answers with at least one error. On guest-to-account import, topic counters from the device and cloud are added together and the latest practice date is retained. The existing user-document rules already permit this progress map because they validate profile fields and authorize only the owner's document; no rule change is needed.
 
 ## 7. Enable the database in the app
 

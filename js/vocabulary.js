@@ -356,6 +356,7 @@ document.addEventListener('DOMContentLoaded', () => {
       scores = {};
     }
     scores[currentTab] = finalScore;
+    window.recordTopicPractice?.(`Vocabulary ${currentTab.replaceAll('_', '-')}`, finalScore, total, 'vocabulary', currentTab);
     localStorage.setItem(vocabularyScoreKey, JSON.stringify(scores));
     window.dispatchEvent(new CustomEvent('learning-progress-updated'));
     if (typeof window.recordLearningActivity === 'function') {

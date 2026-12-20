@@ -427,6 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (typeof window.recordLearningActivity === 'function') {
+      window.recordTopicPractice?.(`Listening: ${currentBook.title}`, finalScore, total, 'listening', currentBook.id || currentBook.title);
       window.recordLearningActivity({
         testCompleted: true,
         correctAnswers: finalScore,

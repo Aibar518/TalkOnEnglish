@@ -137,6 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const finalScore = Math.min(total, Math.max(0, score));
     const percentage = total ? Math.round((finalScore / total) * 100) : 0;
     saveBestScore(activeLevel, percentage);
+    window.recordTopicPractice?.(`${activeLevel} Level Test`, finalScore, total, 'level-test', activeLevel);
     if (typeof window.recordLearningActivity === 'function') {
       window.recordLearningActivity({
         testCompleted: true,

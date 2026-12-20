@@ -24,10 +24,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function formatAIText(text) {
-    return escapeHtml(text)
-      .replace(/^\s*(\d+\.)\s+(.+)$/gm, '<h4>$1 $2</h4>')
-      .replace(/^\s*[-*]\s+(.+)$/gm, '<li>$1</li>')
-      .replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>')
+    const cleanText = typeof window.sanitizeLumoText === 'function'
+      ? window.sanitizeLumoText(text)
+      : text;
+    return escapeHtml(cleanText)
       .replace(/\n{2,}/g, '</p><p>')
       .replace(/\n/g, '<br>');
   }
@@ -108,7 +108,9 @@ document.addEventListener('DOMContentLoaded', () => {
     tutorForm.querySelector('button').disabled = true;
     try {
       const reply = await window.sendChatMessage(userMessage);
-      typingMessage.textContent = reply;
+      typingMessage.textContent = typeof window.sanitizeLumoText === 'function'
+        ? window.sanitizeLumoText(reply)
+        : reply;
       typingMessage.classList.remove('typing');
     } catch (error) {
       typingMessage.textContent = error.message;
