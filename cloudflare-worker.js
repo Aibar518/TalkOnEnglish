@@ -267,10 +267,21 @@ async function transcribeWithCloudflare(bytes, env) {
   const binding = env.Lingora_SPEAKING_Binding;
   if (!binding || typeof binding.run !== 'function') return null;
 
+  const controller = new AbortController();
+  let timeoutId = null;
   try {
-    const result = await binding.run('@cf/openai/whisper', {
-      audio: Array.from(bytes)
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => {
+        controller.abort();
+        reject(new Error('Cloudflare Workers AI transcription timed out.'));
+      }, 20_000);
     });
+    const result = await Promise.race([
+      binding.run('@cf/openai/whisper', {
+        audio: Array.from(bytes)
+      }, { signal: controller.signal }),
+      timeoutPromise
+    ]);
     const text = cleanTranscription(result?.text);
     if (!text) {
       console.error('Cloudflare Workers AI returned an empty transcription.');
@@ -280,6 +291,8 @@ async function transcribeWithCloudflare(bytes, env) {
   } catch (error) {
     console.error('Cloudflare Workers AI transcription failed.', error);
     return null;
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
   }
 }
 

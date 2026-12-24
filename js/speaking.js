@@ -95,8 +95,11 @@ document.addEventListener('DOMContentLoaded', () => {
   let recordingActive = false;
   let recordingMode = '';
   let isStartingRecording = false;
+  let isStoppingRecording = false;
   let cancelPendingRecordingStart = false;
   let isTranscribing = false;
+  let activeSpeechUtterance = null;
+  let activeSpeechButton = null;
   const maxAudioBase64Length = 2_500_000;
   const supportsMediaRecorder = Boolean(
     navigator.mediaDevices
@@ -192,14 +195,31 @@ document.addEventListener('DOMContentLoaded', () => {
     transcript.scrollTop = transcript.scrollHeight;
   }
 
+  function clearActiveSpeech() {
+    if (activeSpeechButton) activeSpeechButton.disabled = false;
+    if (activeSpeechUtterance) {
+      activeSpeechUtterance.onend = null;
+      activeSpeechUtterance.onerror = null;
+    }
+    activeSpeechUtterance = null;
+    activeSpeechButton = null;
+  }
+
+  function cancelSpeechPlayback() {
+    clearActiveSpeech();
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }
+
   function speakReply(text, button) {
     const synth = window.speechSynthesis;
     const Utterance = window.SpeechSynthesisUtterance;
     if (!synth || typeof Utterance !== 'function') {
+      if (button) button.disabled = false;
       setVoiceStatus('Voice playback is not available in this browser. You can continue by reading the replies.', 'error');
       return;
     }
 
+    clearActiveSpeech();
     synth.cancel();
     const utterance = new Utterance(text);
     utterance.lang = languageSelect?.value || 'en-US';
@@ -209,29 +229,41 @@ document.addEventListener('DOMContentLoaded', () => {
       || voices.find((voice) => voice.lang.toLowerCase().startsWith(requestedLanguage.slice(0, 2)))
       || null;
     if (button) button.disabled = true;
+    activeSpeechButton = button || null;
+    activeSpeechUtterance = utterance;
     utterance.onend = () => {
-      if (button) button.disabled = false;
+      if (activeSpeechUtterance !== utterance) return;
+      clearActiveSpeech();
     };
     utterance.onerror = () => {
-      if (button) button.disabled = false;
+      if (activeSpeechUtterance !== utterance) return;
+      clearActiveSpeech();
       setVoiceStatus('The reply could not be played. You can continue by reading it.', 'error');
     };
-    synth.speak(utterance);
+    try {
+      synth.speak(utterance);
+    } catch (error) {
+      clearActiveSpeech();
+      console.error('Could not play the reply voice.', error);
+      setVoiceStatus('The reply could not be played. You can continue by reading it.', 'error');
+    }
   }
 
   function updateMicrophoneButton() {
     if (!microphoneButton) return;
     microphoneButton.classList.toggle('is-recording', recordingActive);
     microphoneButton.setAttribute('aria-pressed', String(recordingActive));
-    microphoneButton.disabled = isStartingRecording || isTranscribing;
+    microphoneButton.disabled = isStartingRecording || isStoppingRecording || isTranscribing;
     microphoneButton.innerHTML = isTranscribing
       ? '<span aria-hidden="true">⏳</span> Transcribing...'
-      : isStartingRecording
-        ? '<span aria-hidden="true">🎙️</span> Requesting microphone...'
-        : recordingActive
-          ? '<span aria-hidden="true">⏹️</span> Stop recording'
-          : '<span aria-hidden="true">🎙️</span> Start recording';
-    const controlsBusy = isSending || recordingActive || isStartingRecording || isTranscribing;
+      : isStoppingRecording
+        ? '<span aria-hidden="true">⏳</span> Stopping...'
+        : isStartingRecording
+          ? '<span aria-hidden="true">🎙️</span> Requesting microphone...'
+          : recordingActive
+            ? '<span aria-hidden="true">⏹️</span> Stop recording'
+            : '<span aria-hidden="true">🎙️</span> Start recording';
+    const controlsBusy = isSending || recordingActive || isStartingRecording || isStoppingRecording || isTranscribing;
     if (finishButton) finishButton.disabled = controlsBusy || sessionCompleted;
     if (restartButton) restartButton.disabled = controlsBusy;
     if (changeScenarioButton) changeScenarioButton.disabled = controlsBusy;
@@ -269,15 +301,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (recordingMode === 'media' && mediaRecorder) {
       clearRecordingTimer();
       recordingActive = false;
+      isStoppingRecording = true;
       updateMicrophoneButton();
       setVoiceStatus(statusMessage);
       try {
-        if (mediaRecorder.state === 'recording') mediaRecorder.stop();
+        if (mediaRecorder.state === 'recording') {
+          mediaRecorder.stop();
+        } else {
+          isStoppingRecording = false;
+          updateMicrophoneButton();
+        }
       } catch (error) {
         console.error('Could not stop the audio recording cleanly.', error);
         mediaRecorder = null;
         recordingMode = '';
         recordingActive = false;
+        isStoppingRecording = false;
         recordingChunks = [];
         releaseMicrophoneStream();
         updateMicrophoneButton();
@@ -287,7 +326,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (recordingMode === 'speech-recognition' && recognition && recordingActive) {
-      recognition.stop();
+      try {
+        recognition.stop();
+      } catch (error) {
+        console.error('Could not stop browser speech recognition cleanly.', error);
+        const activeRecognition = recognition;
+        recognition = null;
+        recordingMode = '';
+        recordingActive = false;
+        isStoppingRecording = false;
+        if (activeRecognition) {
+          activeRecognition.onstart = null;
+          activeRecognition.onresult = null;
+          activeRecognition.onerror = null;
+          activeRecognition.onend = null;
+        }
+        updateMicrophoneButton();
+        setVoiceStatus('Voice input stopped. You can try again or type your reply.', 'error');
+      }
     }
   }
 
@@ -454,6 +510,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) {
       isStartingRecording = false;
       updateMicrophoneButton();
+      if (cancelPendingRecordingStart || !currentScenario || sessionCompleted) return;
       console.warn('Could not access the microphone for audio transcription.', error);
       const reason = error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError'
         ? 'Microphone access was denied.'
@@ -521,6 +578,7 @@ document.addEventListener('DOMContentLoaded', () => {
         mediaRecorder = null;
         recordingMode = '';
         recordingActive = false;
+        isStoppingRecording = false;
         recordingChunks = [];
         releaseMicrophoneStream();
         updateMicrophoneButton();
@@ -533,11 +591,17 @@ document.addEventListener('DOMContentLoaded', () => {
       mediaRecorder = null;
       recordingMode = '';
       recordingActive = false;
+      isStoppingRecording = false;
       clearRecordingTimer();
       updateMicrophoneButton();
       releaseMicrophoneStream();
       if (recordingFailed) {
         setVoiceStatus('Recording failed. You can try again or type your reply.', 'error');
+        return;
+      }
+      if (cancelPendingRecordingStart) {
+        cancelPendingRecordingStart = false;
+        setVoiceStatus('Recording cancelled.');
         return;
       }
       void transcribeRecording(new Blob(chunks, { type: recorder.mimeType || mimeType }), mimeType);
@@ -561,6 +625,7 @@ document.addEventListener('DOMContentLoaded', () => {
       recordingMode = '';
       recordingActive = false;
       isStartingRecording = false;
+      isStoppingRecording = false;
       clearRecordingTimer();
       releaseMicrophoneStream();
       updateMicrophoneButton();
@@ -656,15 +721,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function finishSession() {
     if (!currentScenario || sessionCompleted) return;
-    if (recordingActive || isStartingRecording || isTranscribing || isSending) return;
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (recordingActive || isStartingRecording || isStoppingRecording || isTranscribing || isSending) return;
+    cancelSpeechPlayback();
     sessionCompleted = true;
     saveCompletedSession();
   }
 
   function startScenario(scenario) {
-    if (recordingActive || isStartingRecording || isTranscribing || isSending) return;
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (recordingActive || isStartingRecording || isStoppingRecording || isTranscribing || isSending) return;
+    cancelSpeechPlayback();
     currentScenario = scenario;
     conversationHistory = [];
     learnerReplies = [];
@@ -685,9 +750,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function showScenarioPicker() {
-    if (recordingActive || isStartingRecording || isTranscribing || isSending) return;
+    if (recordingActive || isStartingRecording || isStoppingRecording || isTranscribing || isSending) return;
     if (currentScenario && !sessionCompleted && learnerReplies.length) finishSession();
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    cancelSpeechPlayback();
     practiceView.classList.add('hidden');
     scenarioPicker.classList.remove('hidden');
     currentScenario = null;
@@ -704,7 +769,7 @@ document.addEventListener('DOMContentLoaded', () => {
     event.preventDefault();
     const userText = input.value.trim();
     if (!userText || !currentScenario || sessionCompleted || isSending) return;
-    if (recordingActive || isStartingRecording || isTranscribing) {
+    if (recordingActive || isStartingRecording || isStoppingRecording || isTranscribing) {
       setVoiceStatus('Stop recording and wait for transcription before sending your reply.');
       return;
     }
@@ -764,7 +829,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelector('#speaking-section .back-to-menu-btn')?.addEventListener('click', () => {
     cancelPendingRecordingStart = true;
     stopRecording();
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    cancelSpeechPlayback();
   });
 
   renderScenarioCards();

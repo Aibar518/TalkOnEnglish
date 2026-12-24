@@ -168,6 +168,8 @@ Use plain, readable text only. Do not output raw Markdown or LaTeX markers such 
       throw new Error('Choose English (US) or English (UK) before recording.');
     }
 
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20_000);
     let response;
     try {
       response = await fetch(proxyEndpoint, {
@@ -178,11 +180,14 @@ Use plain, readable text only. Do not output raw Markdown or LaTeX markers such 
           audio: audioBase64,
           mimeType,
           language
-        })
+        }),
+        signal: controller.signal
       });
     } catch (error) {
       console.error('Audio transcription request failed.', error);
       throw new Error(unavailableMessage);
+    } finally {
+      clearTimeout(timeout);
     }
 
     if (!response.ok) {
