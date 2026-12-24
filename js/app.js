@@ -333,7 +333,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const category = button.dataset.focusCategory;
     const id = button.dataset.focusId;
     document.getElementById('analytics-modal')?.classList.add('hidden');
-    const module = category === 'grammar' ? 'writing' : category === 'vocabulary' ? 'vocabulary' : category === 'listening' ? 'listening' : category === 'reading' ? 'reading' : id === 'A2' || id === 'B2' ? `${id.toLowerCase()}-test` : 'writing';
+    const module = category === 'grammar' ? 'writing' : category === 'vocabulary' ? 'vocabulary' : category === 'listening' ? 'listening' : category === 'reading' ? 'reading' : category === 'speaking' ? 'speaking' : id === 'A2' || id === 'B2' ? `${id.toLowerCase()}-test` : 'writing';
     document.querySelector(`.menu-card[data-module="${module}"]`)?.click();
     if (category === 'grammar') setTimeout(() => document.querySelector(`.grammar-topic-btn[data-topic-id="${CSS.escape(id)}"]`)?.click(), 0);
     if (category === 'vocabulary') setTimeout(() => document.querySelector(`[data-tab="test_${CSS.escape(id)}"]`)?.click(), 0);
@@ -360,6 +360,13 @@ document.addEventListener('DOMContentLoaded', () => {
       grammarProgress = {};
       grammarTotals = {};
       readingProgress = {};
+    }
+    let speakingSessions = [];
+    try {
+      const savedSpeakingSessions = JSON.parse(localStorage.getItem('talkOnEnglish.speakingSessions') || '[]');
+      speakingSessions = Array.isArray(savedSpeakingSessions) ? savedSpeakingSessions : [];
+    } catch (error) {
+      console.error('Could not read Speaking session progress.', error);
     }
 
     const vocabularyLevelKeys = ['A1_A2', 'B1_B2', 'C1_C2'];
@@ -418,6 +425,13 @@ document.addEventListener('DOMContentLoaded', () => {
       readingLabel.textContent = `${readingCompleted} / 6 stories completed`;
       readingDetail.textContent = `Correct answers: ${readingCorrectAnswers}`;
       readingBar.style.width = `${Math.round((readingCompleted / 6) * 100)}%`;
+    }
+
+    const speakingLabel = document.getElementById('speaking-progress-label');
+    const speakingBar = document.getElementById('speaking-progress-bar');
+    if (speakingLabel && speakingBar) {
+      speakingLabel.textContent = `${speakingSessions.length} session${speakingSessions.length === 1 ? '' : 's'} completed`;
+      speakingBar.style.width = `${Math.min(100, speakingSessions.length * 10)}%`;
     }
 
     let levelScores = {};

@@ -11,7 +11,7 @@
     parts: [{
       text: `You are Lumo, a thoughtful, natural, and encouraging English tutor on TalkOnEnglish.
 
-The platform currently has Vocabulary, Grammar, Reading, Listening, Tests, Analytics, an AI chat, and a writing review tool. There is no separate voice-based Speaking module yet, but users can practice conversation and useful spoken phrases with you in this text chat.
+The platform currently has Vocabulary, Grammar, Reading, Listening, Speaking, Tests, Analytics, an AI chat, and a writing review tool. In Speaking practice, continue the selected role-play naturally and invite the learner to respond.
 
 For questions about TalkOnEnglish or how to navigate it, answer the question directly and accurately in the language the user used. Do not add unsolicited grammar corrections or analyze the wording of a website question.
 
@@ -156,6 +156,65 @@ Use plain, readable text only. Do not output raw Markdown or LaTeX markers such 
     }], null, 'grade_writing');
   }
 
+  async function transcribeAudio({ audioBase64, mimeType, language = 'en-US' } = {}) {
+    const allowedMimeTypes = ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav'];
+    if (typeof audioBase64 !== 'string' || !audioBase64.length || audioBase64.length > 2_500_000) {
+      throw new Error('The audio recording is empty or exceeds the 2.5 MB limit.');
+    }
+    if (!allowedMimeTypes.includes(mimeType)) {
+      throw new Error('This audio format is not supported. Try recording again or type your reply.');
+    }
+    if (!['en-US', 'en-GB'].includes(language)) {
+      throw new Error('Choose English (US) or English (UK) before recording.');
+    }
+
+    let response;
+    try {
+      response = await fetch(proxyEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'transcribe_audio',
+          audio: audioBase64,
+          mimeType,
+          language
+        })
+      });
+    } catch (error) {
+      console.error('Audio transcription request failed.', error);
+      throw new Error(unavailableMessage);
+    }
+
+    if (!response.ok) {
+      const responseText = await response.text();
+      let responseJson;
+      try {
+        responseJson = responseText ? JSON.parse(responseText) : {};
+      } catch (parseError) {
+        responseJson = {};
+      }
+      const message = responseJson?.error?.message || responseJson?.message
+        || (response.status === 429 ? overloadMessage : unavailableMessage);
+      const error = new Error(message);
+      error.userFacing = true;
+      throw error;
+    }
+
+    let result;
+    try {
+      result = await response.json();
+    } catch (error) {
+      console.error('Audio transcription response was not valid JSON.', error);
+      throw new Error('The transcription service returned an invalid response.');
+    }
+    if (typeof result?.text !== 'string' || !result.text.trim()
+      || !['groq', 'cloudflare'].includes(result.provider)) {
+      console.error('Audio transcription response did not contain a valid transcript.');
+      throw new Error('No transcription text was found. Please try recording again.');
+    }
+    return { text: result.text.trim(), provider: result.provider };
+  }
+
   async function sendChatMessage(userMessage) {
     const userTurn = {
       role: 'user',
@@ -227,6 +286,7 @@ Use plain, readable text only. Do not output raw Markdown or LaTeX markers such 
 
   window.askGemini = askGemini;
   window.analyzeWriting = analyzeWriting;
+  window.transcribeAudio = transcribeAudio;
   window.sendChatMessage = sendChatMessage;
   window.getSpeakingReply = getSpeakingReply;
   window.attachExplainButton = attachExplainButton;

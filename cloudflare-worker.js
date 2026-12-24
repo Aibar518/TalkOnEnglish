@@ -2,8 +2,9 @@
  * TalkOnEnglish Gemini proxy for Cloudflare Workers.
  *
  * Deploy from Workers & Pages > Create Worker > Edit code. Paste this file,
- * add GEMINI_API_KEY under Settings > Variables and Secrets as a secret, then
- * deploy. Keep the existing lumo.simajbar65.workers.dev route.
+ * add GEMINI_API_KEY and optional GROQ_API_KEY secrets, then deploy. Bind
+ * Workers AI as Lingora_SPEAKING_Binding to enable transcription fallback.
+ * Keep the existing lumo.simajbar65.workers.dev route.
  */
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
@@ -15,6 +16,8 @@ const ALLOWED_MODELS = new Set([
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 12;
 const MAX_BODY_BYTES = 256_000;
+const MAX_AUDIO_BASE64_LENGTH = 2_500_000;
+const MAX_AUDIO_REQUEST_BYTES = 2_600_000;
 const MAX_INPUT_CHARACTERS = 60_000;
 const MAX_OUTPUT_TOKENS = 2_048;
 const ALLOWED_GITHUB_ORIGIN = 'https://aibar518.github.io';
@@ -202,6 +205,128 @@ function preparePayload(payload, mode) {
   return { payload: requestPayload };
 }
 
+function cleanTranscription(value) {
+  return String(value || '')
+    .replace(/\0/g, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim();
+}
+
+function decodeAudioBase64(audio) {
+  const binary = atob(audio);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function getAudioFileExtension(mimeType) {
+  return {
+    'audio/webm': 'webm',
+    'audio/mp4': 'mp4',
+    'audio/ogg': 'ogg',
+    'audio/wav': 'wav'
+  }[mimeType];
+}
+
+async function transcribeWithGroq(bytes, mimeType, env) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const formData = new FormData();
+    const audioBlob = new Blob([bytes], { type: mimeType });
+    formData.append('model', 'whisper-large-v3-turbo');
+    formData.append('file', audioBlob, `speaking.${getAudioFileExtension(mimeType)}`);
+    formData.append('language', 'en');
+    formData.append('response_format', 'json');
+
+    const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
+      body: formData,
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      console.warn(`Groq transcription returned HTTP ${response.status}; trying the Workers AI fallback.`);
+      return null;
+    }
+
+    const result = await response.json();
+    const text = cleanTranscription(result?.text);
+    return text ? { text, provider: 'groq' } : null;
+  } catch (error) {
+    console.warn('Groq transcription failed; trying the Workers AI fallback.', error);
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function transcribeWithCloudflare(bytes, env) {
+  const binding = env.Lingora_SPEAKING_Binding;
+  if (!binding || typeof binding.run !== 'function') return null;
+
+  try {
+    const result = await binding.run('@cf/openai/whisper', {
+      audio: Array.from(bytes)
+    });
+    const text = cleanTranscription(result?.text);
+    if (!text) {
+      console.error('Cloudflare Workers AI returned an empty transcription.');
+      return null;
+    }
+    return { text, provider: 'cloudflare' };
+  } catch (error) {
+    console.error('Cloudflare Workers AI transcription failed.', error);
+    return null;
+  }
+}
+
+async function handleTranscription(requestData, env, origin) {
+  const { audio, mimeType, language } = requestData;
+  const allowedMimeTypes = new Set(['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav']);
+  if (typeof audio !== 'string' || !audio.length || audio.length > MAX_AUDIO_BASE64_LENGTH) {
+    return errorResponse(400, 'invalid_audio', 'Audio is missing or exceeds the 2.5 MB base64 limit.', origin);
+  }
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(audio)) {
+    return errorResponse(400, 'invalid_audio', 'Audio must be valid base64 without a data URL prefix.', origin);
+  }
+  if (!allowedMimeTypes.has(mimeType)) {
+    return errorResponse(400, 'invalid_mime_type', 'Use audio/webm, audio/mp4, audio/ogg, or audio/wav.', origin);
+  }
+  if (language !== undefined && !['en-US', 'en-GB'].includes(language)) {
+    return errorResponse(400, 'invalid_language', 'Language must be en-US or en-GB.', origin);
+  }
+
+  let bytes;
+  try {
+    bytes = decodeAudioBase64(audio);
+  } catch {
+    return errorResponse(400, 'invalid_audio', 'Audio must be valid base64 without a data URL prefix.', origin);
+  }
+  if (!bytes.length) {
+    return errorResponse(400, 'invalid_audio', 'The audio recording is empty.', origin);
+  }
+
+  let transcription = null;
+  if (env.GROQ_API_KEY) {
+    transcription = await transcribeWithGroq(bytes, mimeType, env);
+  }
+  if (!transcription) {
+    transcription = await transcribeWithCloudflare(bytes, env);
+  }
+  if (!transcription) {
+    return errorResponse(
+      503,
+      'transcription_unavailable',
+      'Speech transcription is temporarily unavailable. Please try again or type your reply.',
+      origin
+    );
+  }
+  return jsonResponse(transcription, 200, origin);
+}
+
 async function handleRequest(request, env) {
   const source = getRequestOrigin(request);
   if (!source.allowed) {
@@ -248,14 +373,16 @@ async function handleRequest(request, env) {
   }
 
   const contentLength = Number(request.headers.get('Content-Length'));
-  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+  if (Number.isFinite(contentLength) && contentLength > MAX_AUDIO_REQUEST_BYTES) {
     return errorResponse(413, 'request_too_large', 'The request is too large. Please shorten the text.', source.origin);
   }
 
   let requestData;
+  let requestBodyBytes = 0;
   try {
     const bodyText = await request.text();
-    if (new TextEncoder().encode(bodyText).length > MAX_BODY_BYTES) {
+    requestBodyBytes = new TextEncoder().encode(bodyText).length;
+    if (requestBodyBytes > MAX_AUDIO_REQUEST_BYTES) {
       return errorResponse(413, 'request_too_large', 'The request is too large. Please shorten the text.', source.origin);
     }
     requestData = JSON.parse(bodyText);
@@ -269,6 +396,16 @@ async function handleRequest(request, env) {
 
   const wrapped = Object.prototype.hasOwnProperty.call(requestData, 'payload');
   const mode = requestData.mode || 'chat';
+  if (mode !== 'transcribe_audio' && requestBodyBytes > MAX_BODY_BYTES) {
+    return errorResponse(413, 'request_too_large', 'The request is too large. Please shorten the text.', source.origin);
+  }
+  if (!['chat', 'grade_writing', 'speaking_reply', 'transcribe_audio'].includes(mode)) {
+    return errorResponse(400, 'invalid_mode', 'Supported modes are chat, grade_writing, speaking_reply, and transcribe_audio.', source.origin);
+  }
+  if (mode === 'transcribe_audio') {
+    return handleTranscription(requestData, env, source.origin);
+  }
+
   const model = requestData.model || DEFAULT_MODEL;
   const payload = wrapped ? requestData.payload : { ...requestData };
   if (!wrapped) {
@@ -276,9 +413,6 @@ async function handleRequest(request, env) {
     delete payload.model;
   }
 
-  if (!['chat', 'grade_writing', 'speaking_reply'].includes(mode)) {
-    return errorResponse(400, 'invalid_mode', 'Supported modes are chat, grade_writing, and speaking_reply.', source.origin);
-  }
   if (!ALLOWED_MODELS.has(model)) {
     return errorResponse(400, 'invalid_model', 'The requested Gemini model is not supported.', source.origin);
   }

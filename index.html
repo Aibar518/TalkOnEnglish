@@ -13,6 +13,7 @@
   <script src="js/reading.js" defer></script>
   <script src="js/level_tests.js" defer></script>
   <script src="js/ai-service.js" defer></script>
+  <script src="js/speaking.js" defer></script>
   <script src="js/writing.js" defer></script>
 </head>
 <body>
@@ -146,7 +147,20 @@
             <div class="card-arrow" aria-hidden="true">→</div>
           </button>
 
-          <!-- 4. Reading -->
+          <!-- 4. Speaking -->
+          <button class="menu-card" data-module="speaking" type="button">
+            <div class="card-icon-box icon-speaking">
+              <span class="card-icon">🗣️</span>
+            </div>
+            <div class="card-body">
+              <h3 class="card-title">Speaking</h3>
+              <p class="card-description">Practice real-life conversations with Lumo using text or voice</p>
+              <div class="card-progress-meta"><span>Practice progress</span><strong id="speaking-progress-label">0 sessions completed</strong></div><div class="card-progress"><span id="speaking-progress-bar" style="width: 0%"></span></div>
+            </div>
+            <div class="card-arrow" aria-hidden="true">→</div>
+          </button>
+
+          <!-- 5. Reading -->
           <button class="menu-card" data-module="reading" type="button">
             <div class="card-icon-box icon-reading">
               <span class="card-icon">📖</span>
@@ -159,7 +173,7 @@
             <div class="card-arrow" aria-hidden="true">→</div>
           </button>
 
-          <!-- 5. A2 Level Test -->
+          <!-- 6. A2 Level Test -->
           <button class="menu-card" data-module="a2-test" type="button">
             <div class="card-icon-box icon-test-a2">
               <span class="card-icon">🎯</span>
@@ -175,7 +189,7 @@
             <div class="card-arrow" aria-hidden="true">→</div>
           </button>
 
-          <!-- 6. B2 Level Test -->
+          <!-- 7. B2 Level Test -->
           <button class="menu-card" data-module="b2-test" type="button">
             <div class="card-icon-box icon-test-b2">
               <span class="card-icon">🏆</span>
@@ -333,7 +347,77 @@
         </section>
       </section>
 
-      <!-- 4. Reading Section -->
+      <!-- Speaking Section -->
+      <section id="speaking-section" class="module-section hidden" data-module="speaking">
+        <div class="section-top-bar">
+          <button class="back-to-menu-btn" type="button">
+            <span class="back-icon">←</span> Back to Menu
+          </button>
+          <h2 class="section-title">Speaking Practice</h2>
+        </div>
+
+        <div id="speaking-scenario-picker" class="speaking-scenario-picker">
+          <div class="speaking-intro">
+            <p class="dashboard-kicker">Talk with Lumo</p>
+            <h3>Choose a conversation</h3>
+            <p>Pick a situation and practice at your own pace. Type your reply or use voice input.</p>
+          </div>
+          <div id="speaking-scenario-grid" class="speaking-scenario-grid"></div>
+        </div>
+
+        <div id="speaking-practice" class="speaking-practice hidden">
+          <div class="speaking-session-toolbar">
+            <div>
+              <p class="dashboard-kicker">Your conversation</p>
+              <h3 id="speaking-scenario-title"></h3>
+              <p id="speaking-scenario-description"></p>
+            </div>
+            <div class="speaking-session-actions">
+              <button id="speaking-restart-btn" class="speaking-secondary-btn" type="button">Restart</button>
+              <button id="speaking-change-scenario-btn" class="speaking-secondary-btn" type="button">Change scenario</button>
+              <button id="speaking-finish-btn" class="speaking-finish-btn" type="button">Finish &amp; Review</button>
+            </div>
+          </div>
+
+          <div id="speaking-transcript" class="speaking-transcript" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+          <div class="speaking-composer">
+            <div class="speaking-voice-controls">
+              <label class="speaking-language-label" for="speaking-language">Voice language</label>
+              <select id="speaking-language" class="speaking-language">
+                <option value="en-US">English (US)</option>
+                <option value="en-GB">English (UK)</option>
+              </select>
+              <button id="speaking-mic-btn" class="speaking-mic-btn" type="button" aria-pressed="false">
+                <span aria-hidden="true">🎙️</span> Start recording
+              </button>
+              <label class="speaking-autoplay">
+                <input id="speaking-autoplay" type="checkbox">
+                <span>Auto-play voice</span>
+              </label>
+            </div>
+            <p id="speaking-voice-status" class="speaking-voice-status" aria-live="polite">Type a reply, or start recording to speak.</p>
+            <form id="speaking-form" class="speaking-form">
+              <label class="visually-hidden" for="speaking-input">Your reply in English</label>
+              <textarea id="speaking-input" rows="3" maxlength="2000" placeholder="Type your reply in English..." required></textarea>
+              <button id="speaking-send-btn" class="modal-primary" type="submit">Send reply</button>
+            </form>
+          </div>
+
+          <section id="speaking-summary" class="speaking-summary hidden" aria-live="polite" aria-labelledby="speaking-summary-title">
+            <p class="dashboard-kicker">Session complete</p>
+            <h3 id="speaking-summary-title">Your speaking practice</h3>
+            <div id="speaking-summary-details"></div>
+            <p id="speaking-summary-note"></p>
+            <div class="speaking-session-actions">
+              <button id="speaking-summary-restart-btn" class="speaking-secondary-btn" type="button">Practice again</button>
+              <button id="speaking-summary-change-btn" class="speaking-finish-btn" type="button">Choose another scenario</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- 5. Reading Section -->
       <section id="reading-section" class="module-section hidden" data-module="reading">
         <div class="section-top-bar">
           <button class="back-to-menu-btn" type="button">
@@ -362,7 +446,7 @@
         <div id="reading-quiz" class="reading-quiz hidden"></div>
       </section>
 
-      <!-- 5. A2 Test Section -->
+      <!-- 6. A2 Test Section -->
       <section id="a2-test-section" class="module-section hidden" data-module="a2-test">
         <div class="section-top-bar">
           <button class="back-to-menu-btn" type="button">
@@ -373,7 +457,7 @@
         <div id="a2-test-container" class="level-test-container"></div>
       </section>
 
-      <!-- 6. B2 Test Section -->
+      <!-- 7. B2 Test Section -->
       <section id="b2-test-section" class="module-section hidden" data-module="b2-test">
         <div class="section-top-bar">
           <button class="back-to-menu-btn" type="button">

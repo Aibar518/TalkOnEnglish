@@ -20,6 +20,7 @@ const userProgressStorageKeys = [
   'level_tests_scores',
   'talkOnEnglish.analytics',
   'talkOnEnglish.topicStats',
+  'talkOnEnglish.speakingSessions',
   'daily_activity',
   progressOwnerStorageKey
 ];
@@ -148,6 +149,18 @@ function mergeTopicStats(cloudStats, localStats) {
   return merged;
 }
 
+function mergeSpeakingSessions(cloudSessions, localSessions) {
+  const sessionsById = new Map();
+  [...cloudSessions, ...localSessions].forEach((session) => {
+    if (session && typeof session === 'object' && session.id) {
+      sessionsById.set(String(session.id), session);
+    }
+  });
+  return [...sessionsById.values()]
+    .sort((left, right) => (Date.parse(left.finishedAt) || 0) - (Date.parse(right.finishedAt) || 0))
+    .slice(-50);
+}
+
 function getLocalProgress() {
   return {
     vocabulary: {
@@ -173,6 +186,9 @@ function getLocalProgress() {
       summary: readObject('talkOnEnglish.analytics'),
       dailyActivity: readArray('daily_activity')
     },
+    speaking: {
+      sessions: readArray('talkOnEnglish.speakingSessions')
+    },
     topicStats: readObject('talkOnEnglish.topicStats')
   };
 }
@@ -185,6 +201,7 @@ function normalizeProgress(progress) {
   const listening = asObject(data.listening);
   const tests = asObject(data.tests);
   const analytics = asObject(data.analytics);
+  const speaking = asObject(data.speaking);
 
   return {
     vocabulary: {
@@ -204,6 +221,7 @@ function normalizeProgress(progress) {
       summary: asObject(analytics.summary),
       dailyActivity: asArray(analytics.dailyActivity)
     },
+    speaking: { sessions: asArray(speaking.sessions) },
     topicStats: asObject(data.topicStats)
   };
 }
@@ -227,6 +245,9 @@ function mergeGuestProgress(cloud, guest) {
       summary: mergeNumericMaps(cloud.analytics.summary, guest.analytics.summary),
       dailyActivity: mergeDailyActivity(cloud.analytics.dailyActivity, guest.analytics.dailyActivity)
     },
+    speaking: {
+      sessions: mergeSpeakingSessions(cloud.speaking.sessions, guest.speaking.sessions)
+    },
     topicStats: mergeTopicStats(cloud.topicStats, guest.topicStats)
   };
 }
@@ -243,6 +264,7 @@ function restoreLocalProgress(progress, uid) {
   localStorage.setItem('level_tests_scores', JSON.stringify(progress.tests.bestScores));
   localStorage.setItem('talkOnEnglish.analytics', JSON.stringify(progress.analytics.summary));
   localStorage.setItem('daily_activity', JSON.stringify(progress.analytics.dailyActivity));
+  localStorage.setItem('talkOnEnglish.speakingSessions', JSON.stringify(progress.speaking.sessions));
   localStorage.setItem('talkOnEnglish.topicStats', JSON.stringify(progress.topicStats));
   localStorage.setItem(progressOwnerStorageKey, uid);
 }
