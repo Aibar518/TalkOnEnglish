@@ -8,6 +8,7 @@ import {
 
 const syncDelay = 700;
 const progressOwnerStorageKey = 'talkOnEnglish.progressOwnerUid';
+const topicStatsBaselineStorageKey = 'talkOnEnglish.topicStatsBaseline';
 const userProgressStorageKeys = [
   'learned_words',
   'vocab_scores',
@@ -22,6 +23,7 @@ const userProgressStorageKeys = [
   'talkOnEnglish.topicStats',
   'talkOnEnglish.speakingSessions',
   'daily_activity',
+  topicStatsBaselineStorageKey,
   progressOwnerStorageKey
 ];
 
@@ -57,6 +59,67 @@ function asObject(value) {
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];
+}
+
+function sanitizeTopicStats(value) {
+  const stats = asObject(value);
+  const normalized = {};
+  Object.entries(stats).forEach(([key, raw]) => {
+    if (!key || ['__proto__', 'constructor', 'prototype'].includes(key)) return;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    const attempts = Math.max(0, Math.floor(Number(raw.attempts) || 0));
+    const errors = Math.min(attempts, Math.max(0, Math.floor(Number(raw.errors) || 0)));
+    const fallbackTopic = String(key).split(':').slice(1).join(':') || String(key);
+    const fallbackCategory = String(key).split(':')[0] || 'general';
+    const name = String(raw.name || fallbackTopic).replace(/\s+/g, ' ').trim().slice(0, 100) || 'Practice topic';
+    const category = String(raw.category || fallbackCategory)
+      .replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase().slice(0, 32) || 'general';
+    const parsedDate = Date.parse(raw.lastPracticed || '');
+    const entry = {
+      ...raw,
+      name,
+      category,
+      attempts,
+      errors,
+      lastPracticed: Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : String(raw.lastPracticed || '')
+    };
+    const lastScore = Number(raw.lastScore);
+    if (raw.lastScore !== undefined && raw.lastScore !== null && Number.isFinite(lastScore)) {
+      entry.lastScore = Math.max(0, Math.floor(lastScore));
+    } else {
+      delete entry.lastScore;
+    }
+    const lastTotal = Number(raw.lastTotal);
+    if (raw.lastTotal !== undefined && raw.lastTotal !== null && Number.isFinite(lastTotal)) {
+      entry.lastTotal = Math.max(0, Math.floor(lastTotal));
+      if (entry.lastScore !== undefined) entry.lastScore = Math.min(entry.lastScore, entry.lastTotal);
+    } else {
+      delete entry.lastTotal;
+    }
+    normalized[key] = entry;
+  });
+  return normalized;
+}
+
+function readTopicStatsBaseline() {
+  try {
+    const raw = localStorage.getItem(topicStatsBaselineStorageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? sanitizeTopicStats(parsed)
+      : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function writeTopicStatsBaseline(topicStats) {
+  try {
+    localStorage.setItem(topicStatsBaselineStorageKey, JSON.stringify(sanitizeTopicStats(topicStats)));
+  } catch (error) {
+    console.error('Could not store the topic stats sync baseline.', error);
+  }
 }
 
 function mergeArrays(cloudValues, guestValues) {
@@ -131,20 +194,76 @@ function mergeDailyActivity(cloudDays, guestDays) {
 }
 
 function mergeTopicStats(cloudStats, localStats) {
-  const merged = { ...cloudStats };
-  Object.entries(localStats).forEach(([key, local]) => {
-    const cloud = merged[key];
-    if (!cloud) { merged[key] = local; return; }
-    const localDate = Date.parse(local.lastPracticed || '') || 0;
-    const cloudDate = Date.parse(cloud.lastPracticed || '') || 0;
+  const cloud = sanitizeTopicStats(cloudStats);
+  const local = sanitizeTopicStats(localStats);
+  const merged = { ...cloud };
+  Object.entries(local).forEach(([key, localEntry]) => {
+    const cloudEntry = merged[key];
+    if (!cloudEntry) { merged[key] = localEntry; return; }
+    const localDate = Date.parse(localEntry.lastPracticed || '') || 0;
+    const cloudDate = Date.parse(cloudEntry.lastPracticed || '') || 0;
+    const latest = localDate > cloudDate ? localEntry : cloudEntry;
+    const attempts = cloudEntry.attempts + localEntry.attempts;
+    const errors = Math.min(attempts, cloudEntry.errors + localEntry.errors);
+    const latestDate = Math.max(localDate, cloudDate);
     merged[key] = {
-      ...cloud,
-      ...local,
-      attempts: (Number(cloud.attempts) || 0) + (Number(local.attempts) || 0),
-      errors: (Number(cloud.errors) || 0) + (Number(local.errors) || 0),
-      name: localDate > cloudDate ? local.name : cloud.name,
-      lastPracticed: new Date(Math.max(localDate, cloudDate)).toISOString()
+      ...cloudEntry,
+      ...latest,
+      attempts,
+      errors,
+      lastPracticed: latestDate ? new Date(latestDate).toISOString() : (latest.lastPracticed || '')
     };
+  });
+  return merged;
+}
+
+function mergeTopicStatsDelta(cloudStats, localStats, baselineStats) {
+  const cloud = sanitizeTopicStats(cloudStats);
+  const local = sanitizeTopicStats(localStats);
+  const baseline = sanitizeTopicStats(baselineStats);
+  const merged = { ...cloud };
+  Object.entries(local).forEach(([key, localEntry]) => {
+    const cloudEntry = merged[key];
+    if (!cloudEntry) { merged[key] = localEntry; return; }
+    const localDate = Date.parse(localEntry.lastPracticed || '') || 0;
+    const cloudDate = Date.parse(cloudEntry.lastPracticed || '') || 0;
+    const latest = localDate > cloudDate ? localEntry : cloudEntry;
+    const latestDate = Math.max(localDate, cloudDate);
+    const baseEntry = baseline[key];
+    if (!baseEntry) {
+      const attempts = cloudEntry.attempts + localEntry.attempts;
+      const errors = Math.min(attempts, cloudEntry.errors + localEntry.errors);
+      merged[key] = {
+        ...cloudEntry,
+        ...latest,
+        attempts,
+        errors,
+        lastPracticed: latestDate ? new Date(latestDate).toISOString() : (latest.lastPracticed || '')
+      };
+      return;
+    }
+    const deltaAttempts = Math.max(0, localEntry.attempts - baseEntry.attempts);
+    if (!deltaAttempts) return;
+    const deltaErrors = Math.max(0, Math.min(deltaAttempts, localEntry.errors - baseEntry.errors));
+    const attempts = cloudEntry.attempts + deltaAttempts;
+    const errors = Math.min(attempts, cloudEntry.errors + deltaErrors);
+    merged[key] = {
+      ...cloudEntry,
+      ...latest,
+      attempts,
+      errors,
+      lastPracticed: latestDate ? new Date(latestDate).toISOString() : (latest.lastPracticed || '')
+    };
+  });
+  return merged;
+}
+
+function mergeMissingTopicStats(cloudStats, localStats) {
+  const cloud = sanitizeTopicStats(cloudStats);
+  const local = sanitizeTopicStats(localStats);
+  const merged = { ...cloud };
+  Object.entries(local).forEach(([key, localEntry]) => {
+    if (!merged[key]) merged[key] = localEntry;
   });
   return merged;
 }
@@ -189,7 +308,7 @@ function getLocalProgress() {
     speaking: {
       sessions: readArray('talkOnEnglish.speakingSessions')
     },
-    topicStats: readObject('talkOnEnglish.topicStats')
+    topicStats: sanitizeTopicStats(readObject('talkOnEnglish.topicStats'))
   };
 }
 
@@ -222,7 +341,7 @@ function normalizeProgress(progress) {
       dailyActivity: asArray(analytics.dailyActivity)
     },
     speaking: { sessions: asArray(speaking.sessions) },
-    topicStats: asObject(data.topicStats)
+    topicStats: sanitizeTopicStats(data.topicStats)
   };
 }
 
@@ -348,15 +467,33 @@ export function initializeFirestoreProgressSync(app) {
           && !previousOwnerUid
           && !accountChanged
           && hasProgress(localProgress);
-        progress = hasUnownedGuestProgress
-          ? mergeGuestProgress(cloudProgress, localProgress)
-          : cloudProgress;
+        const localTopicStatsBaseline = previousOwnerUid === nextUid ? readTopicStatsBaseline() : null;
+        if (hasUnownedGuestProgress) {
+          progress = mergeGuestProgress(cloudProgress, localProgress);
+        } else if (localTopicStatsBaseline) {
+          progress = {
+            ...cloudProgress,
+            topicStats: mergeTopicStatsDelta(
+              cloudProgress.topicStats,
+              localProgress.topicStats,
+              localTopicStatsBaseline
+            )
+          };
+        } else if (previousOwnerUid === nextUid) {
+          progress = {
+            ...cloudProgress,
+            topicStats: mergeMissingTopicStats(cloudProgress.topicStats, localProgress.topicStats)
+          };
+        } else {
+          progress = cloudProgress;
+        }
         progressChanged = JSON.stringify(progress) !== JSON.stringify(cloudProgress);
         const profileUpdate = { profile, updatedAt: serverTimestamp() };
         if (progressChanged) profileUpdate.progress = progress;
         await setDoc(userRef, profileUpdate, { merge: true });
         if (activeUid !== uid) return;
         restoreLocalProgress(progress, uid);
+        writeTopicStatsBaseline(progress.topicStats);
       } else {
         const canImportLocalProgress = !accountChanged;
         progress = canImportLocalProgress
@@ -371,6 +508,7 @@ export function initializeFirestoreProgressSync(app) {
         if (activeUid !== uid) return;
         if (!canImportLocalProgress) restoreLocalProgress(progress, uid);
         localStorage.setItem(progressOwnerStorageKey, uid);
+        writeTopicStatsBaseline(progress.topicStats);
       }
 
       if (activeUid !== uid) return;
@@ -404,6 +542,7 @@ export function initializeFirestoreProgressSync(app) {
       }, { merge: true });
       if (activeUid === uid) {
         lastSavedProgress = serializedProgress;
+        writeTopicStatsBaseline(progress.topicStats);
         dispatchSyncStatus('Cloud progress synced.', 'success');
       }
     }).catch((error) => {

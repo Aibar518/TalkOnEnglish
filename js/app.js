@@ -40,33 +40,73 @@ document.addEventListener('DOMContentLoaded', () => {
   function readTopicStats() { return readStorageObject(topicStatsStorageKey); }
 
   window.recordTopicPractice = (name, correct, total, category = 'general', topicId = '') => {
-    const cleanName = String(name || '').trim().slice(0, 100);
-    const safeTotal = Math.max(0, Number(total) || 0);
-    const safeCorrect = Math.min(safeTotal, Math.max(0, Number(correct) || 0));
+    const cleanName = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    const cleanCategory = String(category || 'general').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase().slice(0, 32) || 'general';
+    const cleanTopicId = String(topicId || cleanName).replace(/\s+/g, ' ').trim().slice(0, 100) || cleanName;
+    const safeTotal = Math.max(0, Math.floor(Number(total) || 0));
+    const safeCorrect = Math.min(safeTotal, Math.max(0, Math.floor(Number(correct) || 0)));
     if (!cleanName || !safeTotal) return;
     const stats = readTopicStats();
-    const key = `${category}:${topicId || cleanName}`;
-    const current = stats[key] || { name: cleanName, category, attempts: 0, errors: 0 };
-    current.name = cleanName;
-    current.category = category;
-    current.attempts = (Number(current.attempts) || 0) + safeTotal;
-    current.errors = (Number(current.errors) || 0) + safeTotal - safeCorrect;
-    current.lastPracticed = new Date().toISOString();
-    stats[key] = current;
+    const key = `${cleanCategory}:${cleanTopicId}`;
+    const current = stats[key] && typeof stats[key] === 'object' && !Array.isArray(stats[key]) ? stats[key] : {};
+    const currentAttempts = Math.max(0, Math.floor(Number(current.attempts) || 0));
+    const currentErrors = Math.min(currentAttempts, Math.max(0, Math.floor(Number(current.errors) || 0)));
+    const attempts = currentAttempts + safeTotal;
+    const errors = Math.min(attempts, currentErrors + safeTotal - safeCorrect);
+    stats[key] = {
+      ...current,
+      name: cleanName,
+      category: cleanCategory,
+      attempts,
+      errors,
+      lastScore: safeCorrect,
+      lastTotal: safeTotal,
+      lastPracticed: new Date().toISOString()
+    };
     localStorage.setItem(topicStatsStorageKey, JSON.stringify(stats));
     window.dispatchEvent(new CustomEvent('learning-progress-updated'));
   };
 
-  window.getWeakTopics = (limit = 3) => Object.entries(readTopicStats())
-    .map(([id, item]) => {
-      const attempts = Math.max(0, Number(item.attempts) || 0);
-      const errors = Math.min(attempts, Math.max(0, Number(item.errors) || 0));
-      return { id, name: String(item.name || id), category: String(item.category || 'general'), attempts, errors,
-        accuracy: attempts ? Math.round(((attempts - errors) / attempts) * 100) : 100, lastPracticed: item.lastPracticed || '' };
-    })
-    .filter((item) => item.attempts >= 3 && item.errors > 0)
-    .sort((a, b) => a.accuracy - b.accuracy || b.errors - a.errors || b.attempts - a.attempts)
-    .slice(0, Math.max(0, Number(limit) || 0));
+  window.getWeakTopics = (limit = 3) => {
+    const safeLimit = Math.min(10, Math.max(0, Math.floor(Number(limit) || 0)));
+    if (!safeLimit) return [];
+    return Object.entries(readTopicStats())
+      .map(([id, item]) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+        const attempts = Math.max(0, Math.floor(Number(item.attempts) || 0));
+        const errors = Math.min(attempts, Math.max(0, Math.floor(Number(item.errors) || 0)));
+        if (attempts < 3 || errors <= 0) return null;
+        const fallbackTopic = id.split(':').slice(1).join(':') || id;
+        const name = String(item.name || fallbackTopic).replace(/\s+/g, ' ').trim().slice(0, 100) || 'Practice topic';
+        const category = String(item.category || id.split(':')[0] || 'general')
+          .replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase().slice(0, 32) || 'general';
+        const parsedDate = Date.parse(item.lastPracticed || '');
+        const lastScore = Number(item.lastScore);
+        const lastTotal = Number(item.lastTotal);
+        return {
+          id,
+          name,
+          category,
+          attempts,
+          errors,
+          accuracy: Math.round(((attempts - errors) / attempts) * 100),
+          lastScore: item.lastScore !== undefined && item.lastScore !== null && Number.isFinite(lastScore)
+            ? Math.max(0, Math.floor(lastScore))
+            : null,
+          lastTotal: item.lastTotal !== undefined && item.lastTotal !== null && Number.isFinite(lastTotal)
+            ? Math.max(0, Math.floor(lastTotal))
+            : null,
+          lastPracticed: Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : ''
+        };
+      })
+      .filter(Boolean)
+      .sort((left, right) => left.accuracy - right.accuracy
+        || right.errors - left.errors
+        || right.attempts - left.attempts
+        || (Date.parse(right.lastPracticed) || 0) - (Date.parse(left.lastPracticed) || 0)
+        || left.name.localeCompare(right.name))
+      .slice(0, safeLimit);
+  };
 
   function readDailyActivity() {
     try {

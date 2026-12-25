@@ -465,6 +465,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (savedAnswer) return;
         const chosen = button.dataset.option;
         const isCorrect = chosen === question.correct;
+        window.recordTopicPractice?.(
+          `Grammar mini quiz: ${quiz.key.replaceAll('-', ' ')}`,
+          isCorrect ? 1 : 0,
+          1,
+          'grammar',
+          `mini-${quiz.key}`
+        );
         const nextState = getTenseMiniQuizState(quiz.key, quiz.questions.length);
         nextState.answers[state.currentIndex] = { chosen, correct: isCorrect };
         saveTenseMiniQuizState(quiz.key, nextState);

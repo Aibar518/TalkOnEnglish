@@ -220,6 +220,26 @@ Use plain, readable text only. Do not output raw Markdown or LaTeX markers such 
     return { text: result.text.trim(), provider: result.provider };
   }
 
+  function formatWeakTopicsContext(weakTopics) {
+    if (!Array.isArray(weakTopics) || !weakTopics.length) return '';
+    const lines = weakTopics.slice(0, 3).map((topic) => {
+      if (!topic || typeof topic !== 'object') return '';
+      const name = String(topic.name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (!name) return '';
+      const category = String(topic.category || 'general')
+        .replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase().slice(0, 24) || 'general';
+      const attempts = Math.max(0, Math.floor(Number(topic.attempts) || 0));
+      const errors = Math.min(attempts, Math.max(0, Math.floor(Number(topic.errors) || 0)));
+      const accuracy = Math.min(100, Math.max(0, Math.round(Number(topic.accuracy) || 0)));
+      const mistakes = attempts > 0
+        ? `; ${errors} mistake${errors === 1 ? '' : 's'} in ${attempts} answers`
+        : '';
+      return `- ${category}: ${name} (${accuracy}% accuracy${mistakes})`;
+    }).filter(Boolean);
+    if (!lines.length) return '';
+    return `\nLearner weak topics from practice (use only when relevant; offer one short optional practice for a listed topic; do not invent other weak areas):\n${lines.join('\n')}`;
+  }
+
   async function sendChatMessage(userMessage) {
     const userTurn = {
       role: 'user',
@@ -227,9 +247,7 @@ Use plain, readable text only. Do not output raw Markdown or LaTeX markers such 
     };
     const requestHistory = limitChatHistory([...chatHistory, userTurn]);
     const weakTopics = typeof window.getWeakTopics === 'function' ? window.getWeakTopics(3) : [];
-    const focusContext = weakTopics.length
-      ? `\nLearner focus areas (use only when relevant; offer short optional practice): ${weakTopics.map((topic) => `${topic.name} (${topic.accuracy}% accuracy)`).join('; ')}.`
-      : '';
+    const focusContext = formatWeakTopicsContext(weakTopics);
     const chatInstruction = focusContext ? { parts: [{ text: `${lumoSystemInstruction.parts[0].text}${focusContext}` }] } : lumoSystemInstruction;
     const reply = await requestGemini(requestHistory, chatInstruction, 'chat');
     chatHistory = limitChatHistory([...requestHistory, {
